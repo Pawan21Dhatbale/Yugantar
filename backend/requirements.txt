@@ -5,8 +5,10 @@ pydantic-settings>=2.4,<3
 python-multipart>=0.0.9
 httpx>=0.27,<1
 supabase>=2.7,<3
-google-genai>=1,<2
-sentence-transformers>=3,<6
+PyJWT[crypto]>=2.8,<3
+google-genai>=2.30.1
+# Embeddings use Gemini Embeddings API (gemini-embedding-001, 768-dim)
+# instead of PyTorch sentence-transformers to stay well under Render's 512 MB RAM limit.
 scikit-learn>=1.5,<2
 pandas>=2.2,<4
 numpy>=1.26,<3
