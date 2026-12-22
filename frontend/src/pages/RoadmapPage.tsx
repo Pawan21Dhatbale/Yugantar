@@ -80,7 +80,7 @@ export default function RoadmapPage() {
       target: e.target,
       animated: e.animated,
       style: {
-        stroke: e.relationship_type === "PREREQUISITE_OF" ? "#6366f1" : "#94a3b8",
+        stroke: e.relationship_type === "PREREQUISITE_OF" ? "#1F6E4A" : "#94a3b8",
         strokeWidth: e.relationship_type === "PREREQUISITE_OF" ? 2 : 1.5,
         strokeDasharray: e.relationship_type === "RELATED_TO" ? "5 4" : undefined,
       },
@@ -88,7 +88,7 @@ export default function RoadmapPage() {
         type: MarkerType.ArrowClosed,
         width: 14,
         height: 14,
-        color: e.relationship_type === "PREREQUISITE_OF" ? "#6366f1" : "#94a3b8",
+        color: e.relationship_type === "PREREQUISITE_OF" ? "#1F6E4A" : "#94a3b8",
       },
     }));
   }, [data]);
@@ -99,7 +99,7 @@ export default function RoadmapPage() {
     return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">{error}</div>;
   }
   if (!data) {
-    return <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Building your study plan…</div>;
+    return <div className="rounded-2xl border border-brand-line bg-white p-10 text-center text-sm text-slate-500">Building your study plan…</div>;
   }
 
   const grouped = {
@@ -113,20 +113,20 @@ export default function RoadmapPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-700">Step-by-Step Guide</p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950">{data.target_role} Study Plan</h1>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand">Step-by-Step Guide</p>
+          <h1 className="text-3xl font-bold tracking-tight text-brand-ink">{data.target_role} Study Plan</h1>
           <p className="mt-1 text-sm text-slate-600">
             Clear checklist showing what to do first — or switch to Map View to see how skills connect.
           </p>
         </div>
 
         {/* Clean Checklist / Map toggle (replaces confusing MiniMap!) */}
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+        <div className="inline-flex rounded-xl border border-brand-line bg-white p-1 ">
           <button
             type="button"
             onClick={() => setViewMode("checklist")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              viewMode === "checklist" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
+              viewMode === "checklist" ? "bg-brand text-white" : "text-slate-600 hover:bg-brand-canvas"
             }`}
           >
             <ListChecks size={15} /> Simple Checklist
@@ -135,7 +135,7 @@ export default function RoadmapPage() {
             type="button"
             onClick={() => setViewMode("map")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              viewMode === "map" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
+              viewMode === "map" ? "bg-brand text-white" : "text-slate-600 hover:bg-brand-canvas"
             }`}
           >
             <GitBranch size={15} /> Skill Map
@@ -149,7 +149,7 @@ export default function RoadmapPage() {
           type="button"
           onClick={() => setStatusFilter("all")}
           className={`rounded-full px-3 py-1 transition ${
-            statusFilter === "all" ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200"
+            statusFilter === "all" ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-brand-line"
           }`}
         >
           All ({data.nodes.length})
@@ -185,7 +185,7 @@ export default function RoadmapPage() {
               const list = grouped[key];
               const st = STATUS_STYLE[key];
               return (
-                <div key={key} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div key={key} className="rounded-2xl border border-brand-line bg-white p-5 ">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div>
                       <h2 className="font-bold text-slate-900">{heading}</h2>
@@ -194,11 +194,11 @@ export default function RoadmapPage() {
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${st.badge}`}>{list.length}</span>
                   </div>
                   {list.length === 0 ? (
-                    <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Nothing in this group right now.</p>
+                    <p className="rounded-xl bg-brand-canvas p-3 text-xs text-slate-500">Nothing in this group right now.</p>
                   ) : (
                     <ul className="space-y-2">
                       {list.map((n) => (
-                        <li key={n.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
+                        <li key={n.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-brand-canvas/70 px-3.5 py-2.5">
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-slate-900">{n.label}</p>
                             <p className="text-[11px] text-slate-500">
@@ -212,7 +212,7 @@ export default function RoadmapPage() {
                                 setSelectedSkillForVerify(n.id);
                                 navigate("/assessments");
                               }}
-                              className="shrink-0 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                              className="shrink-0 rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
                             >
                               Test
                             </button>
@@ -230,7 +230,7 @@ export default function RoadmapPage() {
       ) : (
         <section className="grid gap-5 xl:grid-cols-[1.65fr_0.9fr]">
           {/* Clean flowchart without the confusing MiniMap */}
-          <div className="h-[460px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="h-[460px] overflow-hidden rounded-2xl border border-brand-line bg-white ">
             <ReactFlow
               nodes={rfNodes}
               edges={rfEdges}
@@ -242,7 +242,7 @@ export default function RoadmapPage() {
             </ReactFlow>
           </div>
 
-          <aside className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <aside className="flex flex-col justify-between rounded-2xl border border-brand-line bg-white p-5 ">
             {selectedNode ? (
               <div>
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[selectedNode.status].badge}`}>
@@ -251,19 +251,19 @@ export default function RoadmapPage() {
                 <h2 className="mt-3 text-xl font-bold text-slate-900">{selectedNode.label}</h2>
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl bg-slate-50 p-3">
+                  <div className="rounded-xl bg-brand-canvas p-3">
                     <p className="text-slate-500">Listed</p>
                     <p className="text-lg font-bold">{selectedNode.current_level.toFixed(1)} / 5</p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
+                  <div className="rounded-xl bg-brand-canvas p-3">
                     <p className="text-slate-500">Trust</p>
-                    <p className="text-lg font-bold text-indigo-700">{Math.round(selectedNode.confidence * 100)}%</p>
+                    <p className="text-lg font-bold text-brand">{Math.round(selectedNode.confidence * 100)}%</p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
+                  <div className="rounded-xl bg-brand-canvas p-3">
                     <p className="text-slate-500">Job Needs</p>
                     <p className="text-lg font-bold">{selectedNode.required_level ? `${selectedNode.required_level}/5` : "Basic"}</p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
+                  <div className="rounded-xl bg-brand-canvas p-3">
                     <p className="text-slate-500">Opens Next</p>
                     <p className="text-lg font-bold">{selectedNode.unlock_count} skill(s)</p>
                   </div>
@@ -290,7 +290,7 @@ export default function RoadmapPage() {
                       setSelectedSkillForVerify(selectedNode.id);
                       navigate("/assessments");
                     }}
-                    className="mt-5 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                    className="mt-5 w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
                   >
                     Take a Quick Test →
                   </button>
@@ -308,15 +308,15 @@ export default function RoadmapPage() {
       )}
 
       <section className="grid gap-5 xl:grid-cols-[0.95fr_1.4fr]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-brand-line bg-white p-5 ">
           <div className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
-            <Layers size={18} className="text-indigo-600" />
+            <Layers size={18} className="text-brand" />
             Best Order to Follow
           </div>
           <ol className="space-y-2.5">
             {data.ordered_steps.slice(0, 10).map((step) => (
-              <li key={step.skill_id} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-600 text-xs font-bold text-white">
+              <li key={step.skill_id} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-brand-canvas/70 p-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">
                   {step.step}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -333,17 +333,17 @@ export default function RoadmapPage() {
           </ol>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-brand-line bg-white p-5 ">
           <div className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
-            <Sparkles size={18} className="text-indigo-600" />
+            <Sparkles size={18} className="text-brand" />
             Helpful Free Projects & Guides
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {data.recommended_resources.map((res) => (
-              <div key={res.id} className="flex flex-col justify-between rounded-xl border border-slate-200 p-4">
+              <div key={res.id} className="flex flex-col justify-between rounded-xl border border-brand-line p-4">
                 <div>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="rounded bg-indigo-50 px-2 py-0.5 font-semibold uppercase text-indigo-700">
+                    <span className="rounded bg-brand-soft px-2 py-0.5 font-semibold uppercase text-brand">
                       {res.resource_type}
                     </span>
                     <span className="inline-flex items-center gap-1 text-slate-500">
@@ -364,7 +364,7 @@ export default function RoadmapPage() {
                   href={res.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
                 >
                   Open {res.provider} <ExternalLink size={12} />
                 </a>

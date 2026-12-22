@@ -5,7 +5,7 @@ import { useAppContext } from "../lib/AppContext";
 
 const STATUS_BADGE: Record<string, { style: string; label: string }> = {
   verified: { style: "bg-emerald-50 text-emerald-700 border-emerald-200", label: "Proven by test" },
-  partially_verified: { style: "bg-sky-50 text-sky-700 border-sky-200", label: "Backed by GitHub" },
+  partially_verified: { style: "bg-neutral-100 text-neutral-700 border-neutral-300", label: "Backed by GitHub" },
   unverified: { style: "bg-amber-50 text-amber-800 border-amber-200", label: "Not proven yet" },
 };
 
@@ -163,8 +163,8 @@ export default function SkillProfilePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-700">Your Skills & Proof</p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950">My Skills</h1>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand">Your Skills & Proof</p>
+          <h1 className="text-3xl font-bold tracking-tight text-brand-ink">My Skills</h1>
           <p className="mt-1 text-sm text-slate-600">
             Add your own skills below. Self-added or resume skills start as <strong>"Not proven yet"</strong> (max 30% trust) until you prove them with GitHub or a quick test.
           </p>
@@ -192,16 +192,16 @@ export default function SkillProfilePage() {
       )}
 
       {/* Step 1: Enter Skills Manually */}
-      <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-brand-border bg-white p-5 ">
         <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
-          <Plus size={18} className="text-indigo-600" />
+          <Plus size={18} className="text-brand" />
           Add a Skill Yourself
         </h2>
         <form onSubmit={handleAddManual} className="grid gap-3 md:grid-cols-[1.2fr_1fr_1.4fr_auto]">
           <select
             value={pickedSkill}
             onChange={(e) => setPickedSkill(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium focus:border-indigo-500 focus:outline-none"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium focus:border-brand focus:outline-none"
           >
             {skillsList.map((s) => (
               <option key={s.id} value={s.id}>
@@ -213,7 +213,7 @@ export default function SkillProfilePage() {
           <select
             value={level}
             onChange={(e) => setLevel(Number(e.target.value))}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-brand focus:outline-none"
           >
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
@@ -226,13 +226,13 @@ export default function SkillProfilePage() {
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Where did you use it? (optional)"
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-brand focus:outline-none"
           />
 
           <button
             type="submit"
             disabled={busy !== null}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
           >
             Add Skill
           </button>
@@ -244,7 +244,7 @@ export default function SkillProfilePage() {
             value={customSkillName}
             onChange={(e) => setCustomSkillName(e.target.value)}
             placeholder="Type a new skill name (e.g., Django, Flutter)"
-            className="w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+            className="w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-brand focus:outline-none"
           />
           <button
             type="submit"
@@ -258,10 +258,10 @@ export default function SkillProfilePage() {
 
       {/* Step 2: Optional Resume & GitHub */}
       <div className="grid gap-5 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-brand-line bg-white p-5 ">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
-              <FileText size={18} className="text-indigo-600" />
+              <FileText size={18} className="text-brand" />
               Or Read Skills from Your Resume
             </div>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">
@@ -274,18 +274,18 @@ export default function SkillProfilePage() {
             onChange={(e) => setResumeText(e.target.value)}
             rows={4}
             placeholder="Paste text from your resume here (example: Built an app using Python, SQL, React, and Git)…"
-            className="w-full rounded-xl border border-slate-300 p-3 text-xs leading-5 text-slate-800 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 p-3 text-xs leading-5 text-slate-800 focus:border-brand focus:outline-none"
           />
           <button
             onClick={handlePasteResume}
             disabled={busy !== null}
-            className="mt-3 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="mt-3 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
           >
             {busy === "resume" || busy === "pdf" ? "Reading…" : "Find Skills in Resume"}
           </button>
         </section>
 
-        <section className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="flex flex-col justify-between rounded-2xl border border-brand-line bg-white p-5 ">
           <div>
             <div className="mb-2 flex items-center gap-2 font-semibold text-slate-900">
               <Github size={18} className="text-slate-900" />
@@ -299,7 +299,7 @@ export default function SkillProfilePage() {
                 value={githubUser}
                 onChange={(e) => setGithubUser(e.target.value)}
                 placeholder="Your GitHub username"
-                className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:outline-none"
               />
               <button
                 onClick={handleGithubSync}
@@ -310,7 +310,7 @@ export default function SkillProfilePage() {
               </button>
             </div>
           </div>
-          <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+          <p className="mt-4 rounded-xl bg-brand-canvas p-3 text-xs text-slate-600">
             This only reads real public GitHub repos. If GitHub blocks requests or you're offline, it will tell you honestly.
           </p>
         </section>
@@ -318,13 +318,13 @@ export default function SkillProfilePage() {
 
       {/* Saved Skills Summary */}
       {data && data.profiles.length > 0 ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-brand-line bg-white p-5 ">
           <h2 className="mb-3 font-semibold text-slate-900">Your Skills ({data.profiles.length})</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data.profiles.map((p) => {
               const badge = STATUS_BADGE[p.verification_status] ?? STATUS_BADGE.unverified;
               return (
-                <div key={p.skill_id} className="rounded-xl border border-slate-200 p-4">
+                <div key={p.skill_id} className="rounded-xl border border-brand-line p-4">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold text-slate-900">{p.skill_name}</p>
                     <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.style}`}>
@@ -341,10 +341,10 @@ export default function SkillProfilePage() {
                     </div>
                     <div className="flex justify-between pt-1">
                       <span className="text-slate-500">Trust / Proof</span>
-                      <span className="font-semibold text-indigo-700">{Math.round(p.confidence * 100)}%</span>
+                      <span className="font-semibold text-brand">{Math.round(p.confidence * 100)}%</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-indigo-600" style={{ width: `${p.confidence * 100}%` }} />
+                      <div className="h-full rounded-full bg-brand" style={{ width: `${p.confidence * 100}%` }} />
                     </div>
                   </div>
                 </div>
@@ -353,19 +353,19 @@ export default function SkillProfilePage() {
           </div>
         </section>
       ) : (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-brand-line bg-white p-8 text-center text-sm text-slate-500">
           No skills added yet. Use <strong>"Add a Skill Yourself"</strong> above to get started!
         </div>
       )}
 
       {/* Proof List */}
       {data && data.evidence_items.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-brand-line bg-white p-5 ">
           <h2 className="mb-3 font-semibold text-slate-900">Your Proof List ({data.evidence_items.length})</h2>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-brand-line uppercase tracking-wide text-slate-500">
                   <th className="py-2 pr-3">Skill</th>
                   <th className="py-2 pr-3">Details</th>
                   <th className="py-2 pr-3">Trust</th>

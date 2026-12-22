@@ -34,6 +34,8 @@ def test_mcq_never_leaks_answer_key_and_updates_readiness():
     store = DemoPrototypeStore()
     before = build_role_roadmap(store, DEMO_USER_ID, "role-backend")["verified_readiness"]
     session = asyncio.run(start_mcq_assessment(store, DEMO_USER_ID, "docker"))
+    assert len(session["questions"]) == 15
+    assert session["question_count"] == 15
     for q in session["questions"]:
         assert "correct_index" not in q
         assert "explanation" not in q

@@ -45,8 +45,8 @@ export default function TargetRolesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-700">Target Jobs</p>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-950">Job Roles</h1>
+        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand">Target Jobs</p>
+        <h1 className="text-3xl font-bold tracking-tight text-brand-ink">Job Roles</h1>
         <p className="mt-1 text-sm text-slate-600">
           Pick the job you want to compare against, or paste a real job posting to find its required skills automatically.
         </p>
@@ -60,13 +60,13 @@ export default function TargetRolesPage() {
               key={r.id}
               onClick={() => setActiveRoleId(r.id)}
               className={`rounded-2xl border p-5 text-left transition ${
-                active ? "border-indigo-500 bg-indigo-50/70 shadow-sm" : "border-slate-200 bg-white hover:border-slate-300"
+                active ? "border-brand bg-brand-soft " : "border-brand-line bg-white hover:border-slate-300"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <BriefcaseBusiness size={18} className={active ? "text-indigo-700" : "text-slate-500"} />
+                <BriefcaseBusiness size={18} className={active ? "text-brand" : "text-slate-500"} />
                 {active && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-semibold text-white">
                     <CheckCircle2 size={12} /> Selected
                   </span>
                 )}
@@ -78,9 +78,9 @@ export default function TargetRolesPage() {
         })}
       </section>
 
-      <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-brand-border bg-white p-5 ">
         <div className="mb-2 flex items-center gap-2 font-semibold text-slate-900">
-          <Sparkles size={18} className="text-indigo-600" />
+          <Sparkles size={18} className="text-brand" />
           Add a New Job Posting
         </div>
         <p className="mb-4 text-xs text-slate-500">
@@ -105,31 +105,31 @@ export default function TargetRolesPage() {
             value={jdTitle}
             onChange={(e) => setJdTitle(e.target.value)}
             placeholder="Job title (example: Python Intern)"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:border-brand focus:outline-none"
           />
           <textarea
             value={jdText}
             onChange={(e) => setJdText(e.target.value)}
             rows={4}
             placeholder="Paste job requirements here (example: Must know Python, SQL, REST APIs, Git, and Docker)…"
-            className="w-full rounded-xl border border-slate-300 p-3 text-xs leading-5 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 p-3 text-xs leading-5 focus:border-brand focus:outline-none"
           />
           <button
             onClick={handleIngestJD}
             disabled={busy}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
           >
             {busy ? "Finding skills…" : "Save Job Role"}
           </button>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-brand-line bg-white p-5 ">
         <h2 className="mb-3 font-semibold text-slate-900">Skills Needed for This Job ({requirements.length})</h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[600px] text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-500">
+              <tr className="border-b border-brand-line uppercase tracking-wide text-slate-500">
                 <th className="py-2 pr-3">Skill</th>
                 <th className="py-2 pr-3">Priority</th>
                 <th className="py-2 pr-3">Level Needed</th>
