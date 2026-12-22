@@ -4,9 +4,9 @@ import { api, type EvidenceResponse } from "../lib/api";
 import { useAppContext } from "../lib/AppContext";
 
 const STATUS_BADGE: Record<string, { style: string; label: string }> = {
-  verified: { style: "bg-emerald-50 text-emerald-700 border-emerald-200", label: "Proven by test" },
-  partially_verified: { style: "bg-neutral-100 text-neutral-700 border-neutral-300", label: "Backed by GitHub" },
-  unverified: { style: "bg-amber-50 text-amber-800 border-amber-200", label: "Not proven yet" },
+  verified: { style: "bg-brand-ok-soft text-brand-ok border-brand-ok-border", label: "Proven by test" },
+  partially_verified: { style: "bg-brand-plum-soft text-brand-plum-ink border-brand-plum-border", label: "Backed by GitHub" },
+  unverified: { style: "bg-brand-warm-soft text-brand-warm-ink border-brand-warm-border", label: "Not proven yet" },
 };
 
 const LEVEL_LABELS: Record<number, string> = {
@@ -392,7 +392,7 @@ export default function SkillProfilePage() {
                       <td className="py-2.5 pr-3 text-right">
                         <button
                           onClick={() => handleDelete(e.id)}
-                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded p-1.5 text-slate-600 hover:bg-brand-rose-soft hover:text-brand-rose-ink"
                           title="Remove"
                         >
                           <Trash2 size={14} />

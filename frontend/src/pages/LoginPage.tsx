@@ -59,7 +59,7 @@ const STUDENT_BENEFITS = [
     title: "Follow an Ordered Study Plan",
     desc: "Learn foundational topics before advanced ones using a clear roadmap linked to free resources.",
     icon: BookOpen,
-    iconBg: "bg-brand-warm-soft text-brand-warm border-brand-warm-border",
+    iconBg: "bg-brand-warm-soft text-brand-warm-ink border-brand-warm-border",
     topBar: "bg-brand-warm",
   },
   {
@@ -271,7 +271,7 @@ export default function LoginPage() {
                     Full name
                   </label>
                   <div className="relative">
-                    <UserRound size={16} className="pointer-events-none absolute left-3.5 top-3 text-neutral-400" />
+                    <UserRound size={16} className="pointer-events-none absolute left-3.5 top-3 text-neutral-500" />
                     <input
                       type="text"
                       required
@@ -294,7 +294,7 @@ export default function LoginPage() {
                 Email address
               </label>
               <div className="relative">
-                <Mail size={16} className="pointer-events-none absolute left-3.5 top-3 text-neutral-400" />
+                <Mail size={16} className="pointer-events-none absolute left-3.5 top-3 text-neutral-500" />
                 <input
                   type="email"
                   required
@@ -332,7 +332,7 @@ export default function LoginPage() {
                     Department <span className="font-normal text-brand-muted">(optional)</span>
                   </label>
                   <div className="relative">
-                    <Building2 size={15} className="pointer-events-none absolute left-3 top-3 text-neutral-400" />
+                    <Building2 size={15} className="pointer-events-none absolute left-3 top-3 text-neutral-500" />
                     <input
                       type="text"
                       value={department}
@@ -348,7 +348,7 @@ export default function LoginPage() {
                       Roll no. <span className="font-normal text-brand-muted">(optional)</span>
                     </label>
                     <div className="relative">
-                      <Hash size={15} className="pointer-events-none absolute left-3 top-3 text-neutral-400" />
+                      <Hash size={15} className="pointer-events-none absolute left-3 top-3 text-neutral-500" />
                       <input
                         type="text"
                         value={rollNumber}
@@ -446,7 +446,7 @@ export default function LoginPage() {
       <section id="student-info" className="border-t border-brand-line bg-white px-5 py-16 sm:py-20">
         <div className="mx-auto max-w-5xl">
           <div className="mx-auto max-w-2xl text-center">
-            <span className="inline-flex items-center rounded-full border border-brand-warm-border bg-brand-warm-soft px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-warm">
+            <span className="inline-flex items-center rounded-full border border-brand-warm-border bg-brand-warm-soft px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-warm-ink">
               For Students
             </span>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-brand-ink sm:text-4xl">

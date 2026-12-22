@@ -75,10 +75,10 @@ export default function FacultyPage() {
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Students Entered" value={`${heatmap.cohort_size}`} detail="Real student profiles only" icon={<Users size={19} />} />
-        <StatCard label="Syllabus Subjects" value={`${drift.courses_analyzed}`} detail="CS201 – CS402 standard syllabus" icon={<BookMarked size={19} />} />
-        <StatCard label="Syllabus Match" value={`${drift.summary.alignment_pct}%`} detail={`${drift.summary.aligned} job skills well covered`} icon={<BookMarked size={19} />} />
-        <StatCard label="Missing / Weak" value={`${drift.summary.missing_from_syllabus + drift.summary.major_drift}`} detail="Skills to add or strengthen" icon={<AlertCircle size={19} />} />
+        <StatCard label="Students Entered" value={`${heatmap.cohort_size}`} detail="Real student profiles only" icon={<Users size={19} />} accent="plum" />
+        <StatCard label="Syllabus Subjects" value={`${drift.courses_analyzed}`} detail="CS201 – CS402 standard syllabus" icon={<BookMarked size={19} />} accent="teal" />
+        <StatCard label="Syllabus Match" value={`${drift.summary.alignment_pct}%`} detail={`${drift.summary.aligned} job skills well covered`} icon={<BookMarked size={19} />} accent="ok" />
+        <StatCard label="Missing / Weak" value={`${drift.summary.missing_from_syllabus + drift.summary.major_drift}`} detail="Skills to add or strengthen" icon={<AlertCircle size={19} />} accent="warm" />
       </section>
 
       {/* Class Progress */}

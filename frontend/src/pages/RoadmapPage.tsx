@@ -66,7 +66,7 @@ export default function RoadmapPage() {
           padding: "8px 12px",
           width: 190,
           opacity: dimmed ? 0.25 : 1,
-          boxShadow: selectedId === n.id ? "0 0 0 3px rgba(79,70,229,0.28)" : "0 1px 2px rgba(15,23,42,0.06)",
+          boxShadow: selectedId === n.id ? "0 0 0 3px rgba(15,107,86,0.28)" : "0 1px 2px rgba(15,23,42,0.06)",
         },
       };
     });
