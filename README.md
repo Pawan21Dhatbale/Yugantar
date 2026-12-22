@@ -54,3 +54,5 @@ DnyanSetu helps engineering students understand what industry roles actually exp
 - **Explainable Deterministic Scoring:** Python calculates all numeric gap, priority, and readiness scores. Gemini handles language understanding, question generation, and explanations only.
 - **Security & Honesty First:** API keys and service-role secrets remain backend-only, uploaded documents are treated as untrusted input, and unconfigured integrations return explicit unconfigured states instead of fake results.
 - **Transparent Data:** Sample/seed cohorts and pre-loaded syllabus benchmarks are clearly labeled and never presented as real student or job-market statistics.
+
+Link to access Web --> https://yugantar-omega.vercel.app
