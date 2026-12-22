@@ -8,7 +8,7 @@ import { useAppContext } from "../lib/AppContext";
 const SEVERITY_STYLE: Record<string, { style: string; label: string }> = {
   missing_from_syllabus: { style: "bg-rose-50 text-rose-700 border-rose-200", label: "Not taught" },
   major_drift: { style: "bg-amber-50 text-amber-800 border-amber-200", label: "Needs more depth" },
-  minor_drift: { style: "bg-sky-50 text-sky-700 border-sky-200", label: "Almost enough" },
+  minor_drift: { style: "bg-neutral-100 text-neutral-700 border-neutral-300", label: "Almost enough" },
   aligned: { style: "bg-emerald-50 text-emerald-700 border-emerald-200", label: "Well covered" },
 };
 
@@ -32,7 +32,7 @@ export default function FacultyPage() {
     return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">{error}</div>;
   }
   if (!heatmap || !drift) {
-    return <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Loading teacher view…</div>;
+    return <div className="rounded-2xl border border-brand-line bg-white p-10 text-center text-sm text-slate-500">Loading teacher view…</div>;
   }
 
   const heatmapOption = {
@@ -63,13 +63,13 @@ export default function FacultyPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-700">Teacher View</p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950">Class Progress & Syllabus Check</h1>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand">Teacher View</p>
+          <h1 className="text-3xl font-bold tracking-tight text-brand-ink">Class Progress & Syllabus Check</h1>
           <p className="mt-1 text-sm text-slate-600">
             Compares the standard college syllabus against <strong>{heatmap.role_title}</strong> job needs, and shows real students who entered skills.
           </p>
         </div>
-        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800">
+        <span className="rounded-full border border-brand-border bg-brand-soft px-3 py-1.5 text-xs font-semibold text-brand-deep">
           Standard Syllabus Pre-loaded ({drift.courses_analyzed} subjects)
         </span>
       </div>
@@ -82,10 +82,10 @@ export default function FacultyPage() {
       </section>
 
       {/* Class Progress */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-brand-line bg-white p-5 ">
         <h2 className="mb-1 font-semibold text-slate-900">Student Skill Levels</h2>
         {heatmap.cohort_size === 0 ? (
-          <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600">
+          <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-brand-canvas p-6 text-center text-sm text-slate-600">
             No students have entered skills yet. Sign in with a <strong>@student.*</strong> email to add skills, and they will show up here automatically.
           </div>
         ) : (
@@ -97,15 +97,15 @@ export default function FacultyPage() {
       </section>
 
       {/* Predefined Syllabus Overview */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-brand-line bg-white p-5 ">
         <h2 className="mb-1 font-semibold text-slate-900">Pre-loaded College Syllabus ({drift.courses_analyzed} Subjects)</h2>
         <p className="mb-4 text-xs text-slate-500">Standard Computer Engineering subjects used to check job readiness — no manual setup needed.</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {drift.courses.map((c) => (
-            <div key={c.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div key={c.id} className="rounded-xl border border-brand-line bg-brand-canvas/70 p-3.5">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-bold text-indigo-700">{c.code}</span>
-                <span className="rounded bg-white px-2 py-0.5 font-medium text-slate-500 border border-slate-200">Sem {c.semester}</span>
+                <span className="font-bold text-brand">{c.code}</span>
+                <span className="rounded bg-white px-2 py-0.5 font-medium text-slate-500 border border-brand-line">Sem {c.semester}</span>
               </div>
               <p className="mt-1.5 text-sm font-semibold text-slate-900">{c.title}</p>
               <p className="mt-1 text-[11px] text-slate-500">Covers {Object.keys(c.outcomes).length} skill(s)</p>
@@ -115,13 +115,13 @@ export default function FacultyPage() {
       </section>
 
       {/* What's Missing in College Syllabus */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-brand-line bg-white p-5 ">
         <h2 className="mb-1 font-semibold text-slate-900">What's Missing in the Syllabus</h2>
         <p className="mb-4 text-xs text-slate-500">Compares the standard subjects above against what <strong>{drift.role_title}</strong> jobs ask for.</p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-500">
+              <tr className="border-b border-brand-line uppercase tracking-wide text-slate-500">
                 <th className="py-2 pr-3">Skill</th>
                 <th className="py-2 pr-3">Status</th>
                 <th className="py-2 pr-3">Job Needs</th>
