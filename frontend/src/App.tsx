@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   LogOut,
   Network,
-  Repeat,
 } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
@@ -36,7 +35,7 @@ const facultyNav = [
 ];
 
 function Shell() {
-  const { user, logoutUser, quickSwitchRole, roles, activeRoleId, setActiveRoleId } = useAppContext();
+  const { user, logoutUser, roles, activeRoleId, setActiveRoleId } = useAppContext();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -51,13 +50,6 @@ function Shell() {
     .slice(0, 2)
     .map((p) => p[0].toUpperCase())
     .join("");
-  const otherRole = user.role === "faculty" ? "student" : "faculty";
-
-  const handleQuickSwitch = async () => {
-    setMenuOpen(false);
-    await quickSwitchRole(otherRole);
-    navigate(otherRole === "faculty" ? "/faculty" : "/");
-  };
 
   const handleLogout = () => {
     setMenuOpen(false);
@@ -143,22 +135,15 @@ function Shell() {
                   <div className="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
                     <div className="border-b border-slate-100 px-3 py-2">
                       <p className="truncate text-xs font-bold text-slate-900">{user.name}</p>
-                      <p className="text-[11px] text-slate-500">
-                        Signed in as {user.role === "faculty" ? "Teacher" : "Student"}
+                      <p className="truncate text-[11px] text-slate-500">{user.email}</p>
+                      <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-600">
+                        {user.role === "faculty" ? "Teacher" : "Student"}
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={handleQuickSwitch}
-                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
-                    >
-                      <Repeat size={14} />
-                      Switch to {otherRole === "faculty" ? "Teacher" : "Student"} view
-                    </button>
-                    <button
-                      type="button"
                       onClick={handleLogout}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50"
+                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50"
                     >
                       <LogOut size={14} />
                       Sign out

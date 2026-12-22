@@ -79,6 +79,13 @@ def test_github_signal_extraction_respects_cap():
 
 
 def test_analytics_and_roadmap_outputs():
+    from app.api.routes.local_app import detect_role_from_email, name_from_email
+
+    assert detect_role_from_email("om.patil@student.dnyansetu.edu") == "student"
+    assert detect_role_from_email("prof.kulkarni@faculty.dnyansetu.edu") == "faculty"
+    assert detect_role_from_email("random@gmail.com") is None
+    assert name_from_email("om.patil@student.dnyansetu.edu") == "Om Patil"
+
     store = DemoPrototypeStore()
     # Starts 100% empty — zero fake students or fake courses
     empty_hm = compute_department_heatmap(store, "dept-main", "role-backend")

@@ -1,11 +1,18 @@
-"""Simple local login, custom skills, and college subject management routes.
+"""Email-only domain-based login, custom skills, and college subject routes.
 
-Used in local mode (no Supabase login required) so Student and Faculty roles
-stay clearly separated while saving real entries per student.
+Prototype login rule (plain English):
+- Emails ending in a student domain (e.g. `@student.dnyansetu.edu`, `@student.*`)
+  automatically enter **Student View**.
+- Emails ending in a teacher domain (e.g. `@faculty.dnyansetu.edu`, `@faculty.*`,
+  `@teacher.*`) automatically enter **Teacher (Faculty) View**.
+- No password or extra form needed for prototyping!
+- When Supabase is configured, we also record the email/role mapping in Supabase;
+  otherwise we store cleanly in local memory and report `storage: "local_memory"`.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Literal
 
@@ -13,14 +20,41 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.core.demo_store import demo_store
+from app.integrations.supabase_client import get_supabase_admin, is_supabase_configured
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
+STUDENT_EMAIL_EXAMPLE = "om.patil@student.dnyansetu.edu"
+FACULTY_EMAIL_EXAMPLE = "prof.kulkarni@faculty.dnyansetu.edu"
 
-class LocalLoginRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    email: str = Field(default="", max_length=120)
-    role: Literal["student", "faculty"]
+STUDENT_DOMAIN_MARKERS = ("@student.", "@students.")
+FACULTY_DOMAIN_MARKERS = ("@faculty.", "@teacher.", "@teachers.", "@staff.")
+
+
+def detect_role_from_email(email: str) -> Literal["student", "faculty"] | None:
+    """Return 'student' or 'faculty' based on the email domain, or None if unrecognized."""
+    clean = email.strip().lower()
+    if "@" not in clean or "." not in clean.split("@", 1)[1]:
+        return None
+    if any(marker in clean for marker in STUDENT_DOMAIN_MARKERS):
+        return "student"
+    if any(marker in clean for marker in FACULTY_DOMAIN_MARKERS):
+        return "faculty"
+    return None
+
+
+def name_from_email(email: str) -> str:
+    """Turn 'om.patil@student.dnyansetu.edu' into 'Om Patil'."""
+    local = email.strip().split("@", 1)[0]
+    cleaned = re.sub(r"[._-]+", " ", local).strip()
+    if not cleaned:
+        return "User"
+    return " ".join(part.capitalize() for part in cleaned.split())
+
+
+class EmailLoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=160)
 
 
 class AddCustomSkillRequest(BaseModel):
@@ -36,18 +70,55 @@ class AddCourseRequest(BaseModel):
     outcomes: dict[str, float] = Field(default_factory=dict)
 
 
+@router.get("/login-hints")
+async def login_hints():
+    """Return prototype example emails and accepted domain endings."""
+    return {
+        "student_example": STUDENT_EMAIL_EXAMPLE,
+        "faculty_example": FACULTY_EMAIL_EXAMPLE,
+        "student_domains": ["@student.dnyansetu.edu", "@student.<college>.edu"],
+        "faculty_domains": ["@faculty.dnyansetu.edu", "@faculty.<college>.edu"],
+        "supabase_connected": is_supabase_configured(),
+    }
+
+
 @router.post("/login")
-async def local_login(payload: LocalLoginRequest):
-    base = (payload.email.strip().lower() or payload.name.strip().lower())
-    slug = re.sub(r"[^a-z0-9]+", "-", base).strip("-") or "user"
-    user_id = f"{payload.role}-{slug}"
-    user = demo_store.ensure_user(
-        user_id,
-        name=payload.name.strip(),
-        email=payload.email.strip(),
-        role=payload.role,
-    )
-    return {"user": user}
+async def email_only_login(payload: EmailLoginRequest):
+    email = payload.email.strip().lower()
+    role = detect_role_from_email(email)
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Use a student email (like om.patil@student.dnyansetu.edu) "
+                "or a teacher email (like prof.kulkarni@faculty.dnyansetu.edu)."
+            ),
+        )
+
+    display_name = name_from_email(email)
+    slug = re.sub(r"[^a-z0-9]+", "-", email).strip("-") or "user"
+    user_id = f"{role}-{slug}"
+    user = demo_store.ensure_user(user_id, name=display_name, email=email, role=role)
+
+    # Best-effort Supabase sync when credentials are configured
+    storage = "local_memory"
+    if is_supabase_configured():
+        try:
+            client = get_supabase_admin()
+            client.table("prototype_users").upsert(
+                {"email": email, "full_name": display_name, "role": role},
+                on_conflict="email",
+            ).execute()
+            storage = "supabase"
+        except Exception as exc:
+            logger.warning("Supabase profile sync skipped for %s: %s", email, exc)
+            storage = "local_memory_supabase_error"
+
+    return {
+        "user": user,
+        "role_detected": role,
+        "storage": storage,
+    }
 
 
 @router.get("/students")

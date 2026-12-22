@@ -2,12 +2,11 @@ import {
   Background,
   Controls,
   MarkerType,
-  MiniMap,
   ReactFlow,
   type Edge,
   type Node,
 } from "@xyflow/react";
-import { Clock, ExternalLink, Layers, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, GitBranch, Layers, ListChecks, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type RoadmapResponse } from "../lib/api";
@@ -25,6 +24,8 @@ export default function RoadmapPage() {
   const navigate = useNavigate();
   const [data, setData] = useState<RoadmapResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"checklist" | "map">("checklist");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,6 +43,7 @@ export default function RoadmapPage() {
     if (!data) return [];
     return data.nodes.map((n) => {
       const s = STATUS_STYLE[n.status] ?? STATUS_STYLE.gap;
+      const dimmed = statusFilter !== "all" && n.status !== statusFilter;
       return {
         id: n.id,
         position: n.position,
@@ -63,11 +65,12 @@ export default function RoadmapPage() {
           borderRadius: 12,
           padding: "8px 12px",
           width: 190,
+          opacity: dimmed ? 0.25 : 1,
           boxShadow: selectedId === n.id ? "0 0 0 3px rgba(79,70,229,0.28)" : "0 1px 2px rgba(15,23,42,0.06)",
         },
       };
     });
-  }, [data, selectedId]);
+  }, [data, selectedId, statusFilter]);
 
   const rfEdges: Edge[] = useMemo(() => {
     if (!data) return [];
@@ -81,7 +84,12 @@ export default function RoadmapPage() {
         strokeWidth: e.relationship_type === "PREREQUISITE_OF" ? 2 : 1.5,
         strokeDasharray: e.relationship_type === "RELATED_TO" ? "5 4" : undefined,
       },
-      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: e.relationship_type === "PREREQUISITE_OF" ? "#6366f1" : "#94a3b8" },
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        width: 14,
+        height: 14,
+        color: e.relationship_type === "PREREQUISITE_OF" ? "#6366f1" : "#94a3b8",
+      },
     }));
   }, [data]);
 
@@ -94,6 +102,13 @@ export default function RoadmapPage() {
     return <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Building your study plan…</div>;
   }
 
+  const grouped = {
+    verify: data.nodes.filter((n) => n.status === "verify"),
+    gap: data.nodes.filter((n) => n.status === "gap"),
+    locked_by_prereq: data.nodes.filter((n) => n.status === "locked_by_prereq"),
+    met: data.nodes.filter((n) => n.status === "met"),
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -101,95 +116,196 @@ export default function RoadmapPage() {
           <p className="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-700">Step-by-Step Guide</p>
           <h1 className="text-3xl font-bold tracking-tight text-slate-950">{data.target_role} Study Plan</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Shows the best order to learn skills. Click any box to see what comes before it.
+            Clear checklist showing what to do first — or switch to Map View to see how skills connect.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs font-semibold">
-          {Object.entries(STATUS_STYLE).map(([key, st]) => (
-            <span key={key} className={`rounded-full px-2.5 py-1 ${st.badge}`}>
-              {st.label}
-            </span>
-          ))}
+
+        {/* Clean Checklist / Map toggle (replaces confusing MiniMap!) */}
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setViewMode("checklist")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              viewMode === "checklist" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <ListChecks size={15} /> Simple Checklist
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("map")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              viewMode === "map" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <GitBranch size={15} /> Skill Map
+          </button>
         </div>
       </div>
 
-      <section className="grid gap-5 xl:grid-cols-[1.65fr_0.9fr]">
-        <div className="h-[460px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <ReactFlow
-            nodes={rfNodes}
-            edges={rfEdges}
-            fitView
-            onNodeClick={(_, node) => setSelectedId(node.id)}
-          >
-            <Background color="#e2e8f0" gap={20} />
-            <MiniMap zoomable pannable />
-            <Controls />
-          </ReactFlow>
-        </div>
+      {/* Clickable status filter pills */}
+      <div className="flex flex-wrap gap-2 text-xs font-semibold">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("all")}
+          className={`rounded-full px-3 py-1 transition ${
+            statusFilter === "all" ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200"
+          }`}
+        >
+          All ({data.nodes.length})
+        </button>
+        {Object.entries(STATUS_STYLE).map(([key, st]) => {
+          const count = data.nodes.filter((n) => n.status === key).length;
+          const active = statusFilter === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatusFilter(active ? "all" : key)}
+              className={`rounded-full px-3 py-1 transition ${st.badge} ${active ? "ring-2 ring-slate-900/20" : "opacity-85 hover:opacity-100"}`}
+            >
+              {st.label} ({count})
+            </button>
+          );
+        })}
+      </div>
 
-        <aside className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          {selectedNode ? (
-            <div>
-              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[selectedNode.status].badge}`}>
-                {STATUS_STYLE[selectedNode.status].label}
-              </span>
-              <h2 className="mt-3 text-xl font-bold text-slate-900">{selectedNode.label}</h2>
-
-              <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-slate-500">Listed</p>
-                  <p className="text-lg font-bold">{selectedNode.current_level.toFixed(1)} / 5</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-slate-500">Trust</p>
-                  <p className="text-lg font-bold text-indigo-700">{Math.round(selectedNode.confidence * 100)}%</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-slate-500">Job Needs</p>
-                  <p className="text-lg font-bold">{selectedNode.required_level ? `${selectedNode.required_level}/5` : "Basic"}</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-slate-500">Opens Next</p>
-                  <p className="text-lg font-bold">{selectedNode.unlock_count} skill(s)</p>
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <p className="text-xs font-semibold text-slate-600">Learn before this:</p>
-                {selectedNode.prerequisites.length > 0 ? (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {selectedNode.prerequisites.map((p) => (
-                      <span key={p} className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
-                        {p}
-                      </span>
-                    ))}
+      {viewMode === "checklist" ? (
+        <section className="grid gap-4 md:grid-cols-2">
+          {(
+            [
+              ["gap", "1. Start With These (Missing Basics)", "Learn these first — other skills depend on them."],
+              ["verify", "2. Take a Quick Test (Already Listed)", "You added these, now prove them with a short quiz."],
+              ["locked_by_prereq", "3. Learn Later (After Basics)", "Finish the basics above before jumping here."],
+              ["met", "4. Done & Proven", "You already meet what this job asks for."],
+            ] as const
+          )
+            .filter(([key]) => statusFilter === "all" || statusFilter === key)
+            .map(([key, heading, subtitle]) => {
+              const list = grouped[key];
+              const st = STATUS_STYLE[key];
+              return (
+                <div key={key} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-bold text-slate-900">{heading}</h2>
+                      <p className="text-xs text-slate-500">{subtitle}</p>
+                    </div>
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${st.badge}`}>{list.length}</span>
                   </div>
-                ) : (
-                  <p className="mt-1 text-xs text-slate-500">No basics needed — you can start right here!</p>
+                  {list.length === 0 ? (
+                    <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Nothing in this group right now.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {list.map((n) => (
+                        <li key={n.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900">{n.label}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {n.prerequisites.length > 0 ? `First learn: ${n.prerequisites.join(", ")}` : "No basics needed"}
+                              {" · "}Trust {Math.round(n.confidence * 100)}%
+                            </p>
+                          </div>
+                          {key !== "met" ? (
+                            <button
+                              onClick={() => {
+                                setSelectedSkillForVerify(n.id);
+                                navigate("/assessments");
+                              }}
+                              className="shrink-0 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                            >
+                              Test
+                            </button>
+                          ) : (
+                            <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+        </section>
+      ) : (
+        <section className="grid gap-5 xl:grid-cols-[1.65fr_0.9fr]">
+          {/* Clean flowchart without the confusing MiniMap */}
+          <div className="h-[460px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <ReactFlow
+              nodes={rfNodes}
+              edges={rfEdges}
+              fitView
+              onNodeClick={(_, node) => setSelectedId(node.id)}
+            >
+              <Background color="#e2e8f0" gap={20} />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </div>
+
+          <aside className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            {selectedNode ? (
+              <div>
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[selectedNode.status].badge}`}>
+                  {STATUS_STYLE[selectedNode.status].label}
+                </span>
+                <h2 className="mt-3 text-xl font-bold text-slate-900">{selectedNode.label}</h2>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-slate-500">Listed</p>
+                    <p className="text-lg font-bold">{selectedNode.current_level.toFixed(1)} / 5</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-slate-500">Trust</p>
+                    <p className="text-lg font-bold text-indigo-700">{Math.round(selectedNode.confidence * 100)}%</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-slate-500">Job Needs</p>
+                    <p className="text-lg font-bold">{selectedNode.required_level ? `${selectedNode.required_level}/5` : "Basic"}</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-slate-500">Opens Next</p>
+                    <p className="text-lg font-bold">{selectedNode.unlock_count} skill(s)</p>
+                  </div>
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-xs font-semibold text-slate-600">Learn before this:</p>
+                  {selectedNode.prerequisites.length > 0 ? (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {selectedNode.prerequisites.map((p) => (
+                        <span key={p} className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                          {p}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-500">No basics needed — you can start right here!</p>
+                  )}
+                </div>
+
+                {selectedNode.status !== "met" && (
+                  <button
+                    onClick={() => {
+                      setSelectedSkillForVerify(selectedNode.id);
+                      navigate("/assessments");
+                    }}
+                    className="mt-5 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                  >
+                    Take a Quick Test →
+                  </button>
                 )}
               </div>
+            ) : (
+              <p className="text-sm text-slate-500">Click any skill box to see details.</p>
+            )}
 
-              {selectedNode.status !== "met" && (
-                <button
-                  onClick={() => {
-                    setSelectedSkillForVerify(selectedNode.id);
-                    navigate("/assessments");
-                  }}
-                  className="mt-5 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-                >
-                  Take a Quick Test →
-                </button>
-              )}
+            <div className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              Solid arrow = learn first. Dashed line = helpful related skill.
             </div>
-          ) : (
-            <p className="text-sm text-slate-500">Click any skill box to see details.</p>
-          )}
-
-          <div className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-500">
-            Solid arrow = learn first. Dashed line = helpful related skill.
-          </div>
-        </aside>
-      </section>
+          </aside>
+        </section>
+      )}
 
       <section className="grid gap-5 xl:grid-cols-[0.95fr_1.4fr]">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
