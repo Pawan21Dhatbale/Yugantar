@@ -1,0 +1,12 @@
+# Runtime-only dependencies for Vercel Python Serverless Function
+# Keeps the serverless bundle small and avoids cold-start bloat.
+fastapi>=0.115,<1
+pydantic>=2.8,<3
+pydantic-settings>=2.4,<3
+python-multipart>=0.0.9
+httpx>=0.27,<1
+networkx>=3.3,<4
+PyJWT[crypto]>=2.8,<3
+supabase>=2.7,<3
+google-genai>=1,<3
+PyMuPDF>=1.24,<2
