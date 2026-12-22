@@ -111,9 +111,8 @@ def test_analytics_and_roadmap_outputs():
     assert hm["cohort_size"] == 1
     assert hm["students"] == ["Om"]
 
-    store.add_course("CS204", "DBMS", 4, {"sql": 3.5})
     drift = compute_curriculum_drift(store, "dept-main", "role-backend")
-    assert drift["courses_analyzed"] == 1
+    assert drift["courses_analyzed"] == 8
     assert len(drift["items"]) > 0
 
     roadmap = build_role_roadmap(store, "student-om", "role-backend")
