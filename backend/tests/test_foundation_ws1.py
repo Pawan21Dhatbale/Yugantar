@@ -240,13 +240,19 @@ def test_api_routes_report_unconfigured_state_honestly():
     assert health.status_code == 200
     assert health.json()["status"] == "healthy"
 
-    with patch("app.api.routes.skills.is_supabase_configured", return_value=False):
+    with (
+        patch("app.api.routes.skills.is_supabase_configured", return_value=False),
+        patch("app.api.routes.skills.settings.demo_mode", False),
+    ):
         skills = client.get("/api/v1/skills/")
         assert skills.status_code == 200
         assert skills.json()["configured"] is False
         assert skills.json()["items"] == []
 
-    with patch("app.api.routes.roles.is_supabase_configured", return_value=False):
+    with (
+        patch("app.api.routes.roles.is_supabase_configured", return_value=False),
+        patch("app.api.routes.roles.settings.demo_mode", False),
+    ):
         roles = client.get("/api/v1/roles/")
         assert roles.status_code == 200
         assert roles.json()["configured"] is False

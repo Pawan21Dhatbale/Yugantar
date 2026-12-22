@@ -11,6 +11,7 @@ from app.api.routes import (
     health,
     ingestion,
     interviews,
+    local_app,
     roadmap,
     roles,
     skills,
@@ -18,6 +19,7 @@ from app.api.routes import (
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
+api_router.include_router(local_app.router, prefix="/local-app", tags=["local-app"])
 api_router.include_router(skills.router, prefix="/skills", tags=["skills"])
 api_router.include_router(roles.router, prefix="/roles", tags=["roles"])
 api_router.include_router(ingestion.router, prefix="/ingestion", tags=["ingestion"])
