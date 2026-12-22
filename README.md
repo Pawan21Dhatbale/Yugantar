@@ -1,87 +1,56 @@
 # DnyanSetu — AI-Based Engineering Employability & Skill-Gap Intelligence
 
-> **Team Yugantar** · PICT TECHFIESTA'27 International Hackathon · Problem Statement **EE-02** (Education)
+> **Bridge of Knowledge** · Team Yugantar · PICT TECHFIESTA'27 International Hackathon (Problem Statement **EE-02**, Education)
 
-DnyanSetu ("Bridge of Knowledge") helps engineering students understand what industry roles actually expect, verify claimed skills through multi-source evidence, and close prioritized skill gaps with prerequisite-aware learning roadmaps — while giving faculty cohort-level and curriculum-drift insights.
+DnyanSetu helps engineering students understand what industry roles actually expect, verify claimed skills with real evidence, and close prioritized skill gaps through prerequisite-aware study plans — while giving faculty cohort-level insights and curriculum-drift visibility.
 
-## Finalized Stack
-- **Frontend:** React + Vite + TypeScript + Tailwind CSS + Apache ECharts + React Flow (`@xyflow/react`)
-- **Backend:** Python + FastAPI + Pydantic v2 + FastAPI BackgroundTasks
-- **Database / Auth / Storage:** Supabase PostgreSQL + Supabase Auth + Supabase Storage + `pgvector`
-- **AI / LLM:** Google Gemini API (`google-genai`, default `gemini-3.8-flash`), backend-only
-- **Embeddings:** **Gemini Embeddings API** (`gemini-embedding-001`, `768`-dim) — chosen instead of PyTorch `sentence-transformers` so Render free tier (512 MB RAM) never OOM-crashes on cold start
-- **ML / Analytics:** `scikit-learn` + `pandas` + `numpy`
-- **Knowledge Graph:** Python `NetworkX` (in-process graph built from Supabase records — NOT Neo4j)
-- **Documents:** `PyMuPDF` (`fitz`) with `pdfplumber` fallback
-- **Code Verification:** GitHub REST API (backend-only `GITHUB_TOKEN`)
-- **Coding Assessments:** Judge0 API (backend-only, returns honest `503` when unconfigured)
-- **Speech:** Browser Web Speech API with full typed-text fallback
-- **Deployment:** Vercel (frontend) + Render (backend)
+## How DnyanSetu Helps
 
-## Repository Structure
-```text
-frontend/       React + Vite dashboard (Phase 4 connects to live APIs)
-backend/        FastAPI app, core config/auth, schemas, services, integrations, tests
-supabase/       SQL migrations (schema + security fixes + RPC) and clearly labeled seed data
-docs/           Architecture, data model, finalized decisions, roadmap
-scripts/        Local development helpers
-.github/        CI workflow
-```
+### For Students
+- **Clear Role Expectations:** Compare your current skills against structured target roles (`Backend Developer`, `Full-Stack Developer`, `ML / Data Engineer`) or any pasted job description.
+- **Proof Over Resume Claims:** Separates **claimed proficiency (`0–5`)** from **evidence confidence (`0–1`)**, flagging skills that are listed without practical proof.
+- **Active Skill Verification:** Validate knowledge through GitHub repository analysis, adaptive MCQs, coding challenges, and AI-powered mock technical interviews.
+- **Prerequisite-Aware Roadmaps:** Generates ordered learning paths mapped to curated free documentation and hands-on projects so foundational gaps are closed first.
+- **Continuous Tracking:** Automatically recalculates readiness scores whenever new evidence, projects, or test results are added.
 
-## Team Branch Ownership
-- **Workstream 1 (`Om`):** Schema/migrations, seed data, auth, ingestion, skill extraction & normalization
-- **Workstream 2 (`Harshal`):** NetworkX graph, gap engine, recommender/roadmap, faculty analytics
-- **Workstream 3 (`Pawan`):** GitHub verifier, adaptive MCQ, Judge0 coding, mock interview, profile recalibrator
+### For Faculty & Institutions
+- **Cohort Visibility:** Real-time skill heatmaps showing verified student strengths and weak spots across a department.
+- **Curriculum-Drift Analysis:** Compares course syllabus outcomes against current industry role requirements to highlight missing, weak, or well-covered topics.
+- **Role Management:** Add real job postings to dynamically recalibrate target benchmarks without manual spreadsheet tracking.
 
-## Core Product Rules
-1. Every skill uses a stable canonical UUID (`skills.id`); raw extracted phrases and source provenance are always preserved.
-2. **Proficiency (`0–5`)** and **evidence confidence (`0–1`)** are strictly separate fields.
-3. Anti-keyword-stuffing caps by `source_type`:
-   - `resume`: `0.30` · `certificate`: `0.45` · `coursework`: `0.50` · `github`: `0.65` · `mcq`: `0.75` · `coding`: `0.85` · `technical_interview`: `0.90`
-4. **Deterministic Python does all numeric scoring.** Gemini only extracts structured text, generates questions, and writes explanations.
-5. All Gemini outputs are validated with Pydantic `response_schema`. Uploaded PDFs/JDs are treated as untrusted input.
-6. All secrets (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `JUDGE0_API_KEY`) stay backend-only.
-7. Demo/seed data is clearly labeled and never presented as real student or job-market statistics.
+## How It Works
 
-## Local Setup (Beginner-Friendly)
-**Requirements:** Node.js 20+, Python 3.11+ (or `uv`), Git.
+1. **Intake:** Students enter skills, upload resume PDFs, link GitHub profiles, or add certificates; faculty manage syllabus outcomes and job descriptions.
+2. **Extraction & Normalization:** Documents are parsed and mapped to canonical skill UUIDs via semantic embeddings and a directed prerequisite graph.
+3. **Deterministic Gap Scoring:** Python computes `gap`, `priority`, claimed readiness, and evidence-weighted verified readiness — keeping every number transparent and explainable.
+4. **Active Verification & Recalibration:** Adaptive MCQs, coding tasks, and technical interviews update confidence caps and immediately refresh the student's profile and study plan.
+5. **Institutional Feedback Loop:** Aggregated student gaps flow into faculty analytics and curriculum-alignment views.
 
-1. **Copy environment templates** (never commit `.env` files):
-   ```powershell
-   Copy-Item backend\.env.example backend\.env
-   Copy-Item frontend\.env.example frontend\.env
-   ```
-   Fill in your Supabase and Gemini keys when ready. **The backend still boots cleanly without keys** and returns honest `503 unconfigured` messages for endpoints that need external services.
+## Complete Tech Stack
 
-2. **Start the backend API:**
-   ```powershell
-   cd backend
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   uvicorn app.main:app --reload --port 8000
-   ```
-   Open interactive API docs at `http://localhost:8000/docs`.
+| Layer | Technology | How It Helps |
+| :--- | :--- | :--- |
+| **Frontend Framework** | **React 18 + Vite + TypeScript** | Fast, type-safe single-page web app with modular student and faculty portals. |
+| **UI & Styling** | **Tailwind CSS + Lucide Icons** | Consistent, responsive, accessible design system with clean visual hierarchy. |
+| **Data Visualization** | **Apache ECharts (`echarts-for-react`)** | Powers radar charts, priority bars, readiness trends, and faculty cohort heatmaps. |
+| **Interactive Graph UI** | **React Flow (`@xyflow/react`)** | Renders interactive, prerequisite-ordered learning roadmaps students can explore step by step. |
+| **Routing & State** | **React Router v6 + React Context** | Clean role-scoped navigation between student and faculty workflows. |
+| **Backend API** | **Python 3.11+ + FastAPI + Pydantic v2** | High-performance async REST API with strict request/response validation and OpenAPI docs. |
+| **AI / LLM** | **Google Gemini API (`google-genai`)** | Extracts structured skills from unstructured resumes/JDs, generates adaptive questions, conducts mock interviews, and explains gaps. All outputs are strictly validated with Pydantic schemas. |
+| **Semantic Embeddings** | **Gemini Embeddings API (`gemini-embedding-001`, 768-dim)** | Matches raw skill phrases to canonical ontology skills without heavy local PyTorch/GPU memory usage. |
+| **Skill Knowledge Graph** | **Python NetworkX** | In-process directed acyclic graph (DAG) modeling `PREREQUISITE_OF` and `RELATED_TO` skill relationships for accurate roadmap ordering. |
+| **Document Parsing** | **PyMuPDF (`fitz`) + pdfplumber** | Extracts clean text from uploaded PDF resumes and academic documents before AI parsing. |
+| **Database, Auth & Storage** | **Supabase (PostgreSQL + Auth + Storage + `pgvector`)** | Persistent source of truth with Row-Level Security (RLS), private document storage, and 768-dim vector similarity search. |
+| **Code Verification** | **GitHub REST API (`httpx`)** | Reads public repositories, languages, and root manifests to verify project-based skill claims. |
+| **Coding Assessments** | **Judge0 API** | Executes coding submissions across Python, JavaScript, TypeScript, Java, and C++. |
+| **Voice Interviews** | **Browser Web Speech API** | Enables optional voice-based mock interviews with seamless typed-text fallback. |
+| **Deployment** | **Vercel (Multi-Service)** | Hosts both the Vite frontend and FastAPI serverless backend under a unified `/api` origin. |
+| **Quality & Testing** | **pytest + pytest-asyncio + Ruff + ESLint** | Automated unit/API tests for scoring engines, normalization, linting, and type safety. |
 
-3. **Start the frontend (in a second terminal):**
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   Open the dashboard at `http://localhost:5173`.
+## Core Engineering Principles
 
-4. **Database setup (Supabase SQL Editor):**
-   Run the SQL files in order:
-   1. `supabase/migrations/202612190001_initial_schema.sql`
-   2. `supabase/migrations/202612210001_security_and_ontology.sql`
-   3. `supabase/seed/seed.sql` (clearly labeled sample/curated data)
-
-5. **Run backend tests & linter:**
-   ```powershell
-   cd backend
-   ruff check .
-   pytest
-   ```
-
-See `docs/IMPLEMENTATION_ROADMAP.md` for milestone order and `ANTIGRAVITY_PROMPT.md` for agent rules.
+- **Canonical Skill Ontology:** Every skill maps to a stable canonical ID inspired by **ESCO**, **O\*NET**, **SFIA**, and **roadmap.sh**, while preserving original extracted phrases and source provenance.
+- **Anti-Keyword-Stuffing Confidence Caps:** Unverified claims never equal proven mastery — maximum confidence by source is capped at `resume: 0.30` · `certificate: 0.45` · `coursework: 0.50` · `github: 0.65` · `mcq: 0.75` · `coding: 0.85` · `technical_interview: 0.90`.
+- **Explainable Deterministic Scoring:** Python calculates all numeric gap, priority, and readiness scores. Gemini handles language understanding, question generation, and explanations only.
+- **Security & Honesty First:** API keys and service-role secrets remain backend-only, uploaded documents are treated as untrusted input, and unconfigured integrations return explicit unconfigured states instead of fake results.
+- **Transparent Data:** Sample/seed cohorts and pre-loaded syllabus benchmarks are clearly labeled and never presented as real student or job-market statistics.
