@@ -30,6 +30,16 @@ export interface LocalUser {
   name: string;
   email: string;
   role: "student" | "faculty";
+  department?: string | null;
+  roll_number?: string | null;
+}
+
+export interface RegisterPayload {
+  full_name: string;
+  email: string;
+  role: "student" | "faculty";
+  department?: string;
+  roll_number?: string;
 }
 
 export interface HealthResponse {
@@ -306,6 +316,15 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     }),
+  register: (payload: RegisterPayload) =>
+    request<{ user: LocalUser; role_detected: "student" | "faculty"; storage: string; message: string }>(
+      "/local-app/register",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    ),
   listSkills: () => request<{ items: Array<{ id: string; canonical_name: string; category: string }>; count: number }>("/skills/"),
   addCustomSkill: (name: string, category = "technical") =>
     request<{ skill: { id: string; canonical_name: string; category: string }; message: string }>("/local-app/skills", {

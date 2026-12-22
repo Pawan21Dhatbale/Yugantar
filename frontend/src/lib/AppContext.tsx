@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, setActiveUserId, type HealthResponse, type LocalUser, type RoleSummary } from "./api";
+import { api, setActiveUserId, type HealthResponse, type LocalUser, type RegisterPayload, type RoleSummary } from "./api";
 
 const STORAGE_KEY = "dnyansetu_active_user";
 
 interface AppContextValue {
   user: LocalUser | null;
   loginUser: (email: string) => Promise<LocalUser>;
+  registerUser: (payload: RegisterPayload) => Promise<LocalUser>;
   logoutUser: () => void;
   roles: RoleSummary[];
   activeRoleId: string;
@@ -77,6 +78,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
+  const registerUser = useCallback(async (payload: RegisterPayload) => {
+    const res = await api.register({
+      ...payload,
+      full_name: payload.full_name.trim(),
+      email: payload.email.trim(),
+      department: payload.department?.trim() || undefined,
+      roll_number: payload.roll_number?.trim() || undefined,
+    });
+    persistUser(res.user);
+    setRefreshKey((k) => k + 1);
+    return res.user;
+  }, []);
+
   const logoutUser = useCallback(() => {
     persistUser(null);
   }, []);
@@ -84,7 +98,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (user?.email) {
       setActiveUserId(user.id);
-      api.login(user.email).catch(() => {});
+      api.login(user.email).catch(() => {
+        // Re-hydrate custom-email registered user across serverless cold starts
+        api
+          .register({
+            full_name: user.name,
+            email: user.email,
+            role: user.role,
+            department: user.department ?? undefined,
+            roll_number: user.roll_number ?? undefined,
+          })
+          .catch(() => {});
+      });
     }
     api.health().then(setHealth).catch(() => setHealth(null));
     loadRoles();
@@ -95,6 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         loginUser,
+        registerUser,
         logoutUser,
         roles,
         activeRoleId,
