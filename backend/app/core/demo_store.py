@@ -374,24 +374,38 @@ def _build_seed_resources() -> list[dict[str, Any]]:
     ]
 
 
+def _build_seed_courses() -> list[dict[str, Any]]:
+    """Standard Computer Engineering syllabus subjects (pre-loaded for Teacher view)."""
+    return [
+        {"id": "c-dsa", "code": "CS201", "title": "Data Structures & Algorithms", "semester": 3, "outcomes": {"dsa": 4.0, "python": 2.5, "java": 2.5}},
+        {"id": "c-dbms", "code": "CS204", "title": "Database Management Systems", "semester": 4, "outcomes": {"sql": 3.5, "db_design": 3.5, "postgresql": 1.8}},
+        {"id": "c-os", "code": "CS205", "title": "Operating Systems", "semester": 4, "outcomes": {"os": 3.8, "linux": 2.0}},
+        {"id": "c-cn", "code": "CS301", "title": "Computer Networks", "semester": 5, "outcomes": {"networking": 3.6, "rest_apis": 1.5}},
+        {"id": "c-wt", "code": "CS302", "title": "Web Technologies", "semester": 5, "outcomes": {"html_css": 3.5, "javascript": 3.0, "react": 1.5, "rest_apis": 2.0}},
+        {"id": "c-se", "code": "CS304", "title": "Software Engineering & Testing", "semester": 5, "outcomes": {"git": 2.5, "testing": 1.8, "communication": 2.8}},
+        {"id": "c-aiml", "code": "CS306", "title": "Machine Learning Fundamentals", "semester": 6, "outcomes": {"statistics": 3.2, "pandas_numpy": 2.8, "ml_fundamentals": 3.0, "nlp_llm": 1.0}},
+        {"id": "c-cloud", "code": "CS402", "title": "Cloud Computing Elective", "semester": 7, "outcomes": {"cloud": 2.0, "docker": 1.2, "cicd": 0.5, "auth_security": 1.5}},
+    ]
+
+
 class LocalAppStore:
-    """Clean local in-memory store with ZERO pre-loaded fake student or class data."""
+    """Clean local in-memory store with ZERO fake student data + standard syllabus."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self.reset()
 
     def reset(self) -> None:
-        """Reset all user-entered data while keeping the clean reference catalog."""
+        """Reset all user-entered student data while keeping reference catalog and syllabus."""
         with self._lock:
             self.skills = _build_seed_skills()
             self.relationships = _build_seed_relationships()
             self.roles, self.job_requirements = _build_seed_roles()
             self.resources = _build_seed_resources()
+            self.courses = _build_seed_courses()
 
-            # Everything below starts EMPTY — populated ONLY by real user entries!
+            # Student entries start 100% EMPTY — populated ONLY by real students!
             self.users: dict[str, dict[str, Any]] = {}
-            self.courses: list[dict[str, Any]] = []
             self.evidence_items: list[dict[str, Any]] = []
             self.assessment_results: list[dict[str, Any]] = []
             self.assessments: dict[str, dict[str, Any]] = {}

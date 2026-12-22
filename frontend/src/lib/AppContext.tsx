@@ -5,9 +5,8 @@ const STORAGE_KEY = "dnyansetu_active_user";
 
 interface AppContextValue {
   user: LocalUser | null;
-  loginUser: (name: string, email: string, role: "student" | "faculty") => Promise<void>;
+  loginUser: (email: string) => Promise<LocalUser>;
   logoutUser: () => void;
-  quickSwitchRole: (targetRole: "student" | "faculty") => Promise<void>;
   roles: RoleSummary[];
   activeRoleId: string;
   setActiveRoleId: (id: string) => void;
@@ -26,7 +25,7 @@ function readStoredUser(): LocalUser | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as LocalUser;
-    if (parsed?.id && (parsed.role === "student" || parsed.role === "faculty")) {
+    if (parsed?.id && parsed?.email && (parsed.role === "student" || parsed.role === "faculty")) {
       setActiveUserId(parsed.id);
       return parsed;
     }
@@ -71,33 +70,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const loginUser = useCallback(async (name: string, email: string, role: "student" | "faculty") => {
-    const res = await api.login(name, email, role);
+  const loginUser = useCallback(async (email: string) => {
+    const res = await api.login(email.trim());
     persistUser(res.user);
     setRefreshKey((k) => k + 1);
+    return res.user;
   }, []);
 
   const logoutUser = useCallback(() => {
     persistUser(null);
   }, []);
 
-  const quickSwitchRole = useCallback(
-    async (targetRole: "student" | "faculty") => {
-      if (!user) return;
-      const baseName = user.name.trim() || (targetRole === "faculty" ? "Teacher" : "Student");
-      const baseEmail = user.email.trim();
-      const res = await api.login(baseName, baseEmail, targetRole);
-      persistUser(res.user);
-      setRefreshKey((k) => k + 1);
-    },
-    [user],
-  );
-
-  // Sync user with backend on reload (if backend restarted in memory)
   useEffect(() => {
-    if (user) {
+    if (user?.email) {
       setActiveUserId(user.id);
-      api.login(user.name, user.email, user.role).catch(() => {});
+      api.login(user.email).catch(() => {});
     }
     api.health().then(setHealth).catch(() => setHealth(null));
     loadRoles();
@@ -109,7 +96,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         user,
         loginUser,
         logoutUser,
-        quickSwitchRole,
         roles,
         activeRoleId,
         setActiveRoleId,

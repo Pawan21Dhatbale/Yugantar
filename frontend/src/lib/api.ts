@@ -292,11 +292,19 @@ export interface CurriculumDriftResponse {
 
 export const api = {
   health: () => request<HealthResponse>("/health"),
-  login: (name: string, email: string, role: "student" | "faculty") =>
-    request<{ user: LocalUser }>("/local-app/login", {
+  loginHints: () =>
+    request<{
+      student_example: string;
+      faculty_example: string;
+      student_domains: string[];
+      faculty_domains: string[];
+      supabase_connected: boolean;
+    }>("/local-app/login-hints"),
+  login: (email: string) =>
+    request<{ user: LocalUser; role_detected: "student" | "faculty"; storage: string }>("/local-app/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, role }),
+      body: JSON.stringify({ email }),
     }),
   listSkills: () => request<{ items: Array<{ id: string; canonical_name: string; category: string }>; count: number }>("/skills/"),
   addCustomSkill: (name: string, category = "technical") =>
