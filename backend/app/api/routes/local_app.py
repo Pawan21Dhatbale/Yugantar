@@ -57,6 +57,17 @@ class EmailLoginRequest(BaseModel):
     email: str = Field(min_length=5, max_length=160)
 
 
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=160)
+    role: Literal["student", "faculty"] = "student"
+    department: str | None = Field(default=None, max_length=120)
+    roll_number: str | None = Field(default=None, max_length=50)
+
+
+_BASIC_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 class AddCustomSkillRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     category: str = "technical"
@@ -82,23 +93,78 @@ async def login_hints():
     }
 
 
+@router.post("/register", status_code=status.HTTP_201_CREATED)
+async def register_user(payload: RegisterRequest):
+    """Register a new Student or Teacher account with any valid email address."""
+    email = payload.email.strip().lower()
+    if not _BASIC_EMAIL_RE.match(email):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid email address (for example: rahul.patil@gmail.com).",
+        )
+
+    display_name = payload.full_name.strip()
+    if len(display_name) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter your full name.",
+        )
+
+    role = payload.role
+    slug = re.sub(r"[^a-z0-9]+", "-", email).strip("-") or "user"
+    user_id = f"{role}-{slug}"
+    user = demo_store.ensure_user(
+        user_id,
+        name=display_name,
+        email=email,
+        role=role,
+        department=payload.department,
+        roll_number=payload.roll_number,
+    )
+
+    storage = "local_memory"
+    if is_supabase_configured():
+        try:
+            client = get_supabase_admin()
+            client.table("prototype_users").upsert(
+                {"email": email, "full_name": display_name, "role": role},
+                on_conflict="email",
+            ).execute()
+            storage = "supabase"
+        except Exception as exc:
+            logger.warning("Supabase registration sync skipped for %s: %s", email, exc)
+            storage = "local_memory_supabase_error"
+
+    return {
+        "user": user,
+        "role_detected": role,
+        "storage": storage,
+        "message": f"Welcome, {display_name}! Your {role} account is ready.",
+    }
+
+
 @router.post("/login")
 async def email_only_login(payload: EmailLoginRequest):
     email = payload.email.strip().lower()
-    role = detect_role_from_email(email)
-    if role is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "Use a student email (like om.patil@student.dnyansetu.edu) "
-                "or a teacher email (like prof.kulkarni@faculty.dnyansetu.edu)."
-            ),
-        )
-
-    display_name = name_from_email(email)
-    slug = re.sub(r"[^a-z0-9]+", "-", email).strip("-") or "user"
-    user_id = f"{role}-{slug}"
-    user = demo_store.ensure_user(user_id, name=display_name, email=email, role=role)
+    existing_user = demo_store.find_user_by_email(email)
+    if existing_user:
+        role = existing_user["role"]
+        display_name = existing_user["name"]
+        user = existing_user
+    else:
+        role = detect_role_from_email(email)
+        if role is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Email not registered yet. Click 'New Registration' above to register "
+                    "with any email, or use a @student.* / @faculty.* email."
+                ),
+            )
+        display_name = name_from_email(email)
+        slug = re.sub(r"[^a-z0-9]+", "-", email).strip("-") or "user"
+        user_id = f"{role}-{slug}"
+        user = demo_store.ensure_user(user_id, name=display_name, email=email, role=role)
 
     # Best-effort Supabase sync when credentials are configured
     storage = "local_memory"

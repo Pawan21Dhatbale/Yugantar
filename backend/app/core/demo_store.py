@@ -414,6 +414,14 @@ class LocalAppStore:
             self._profiles_by_student: dict[str, dict[str, dict[str, Any]]] = {}
             self.readiness_snapshots: list[dict[str, Any]] = []
 
+    def find_user_by_email(self, email: str) -> dict[str, Any] | None:
+        clean = email.strip().lower()
+        with self._lock:
+            for u in self.users.values():
+                if (u.get("email") or "").strip().lower() == clean:
+                    return u
+        return None
+
     def ensure_user(
         self,
         user_id: str,
@@ -421,6 +429,8 @@ class LocalAppStore:
         name: str | None = None,
         email: str | None = None,
         role: str = "student",
+        department: str | None = None,
+        roll_number: str | None = None,
     ) -> dict[str, Any]:
         with self._lock:
             existing = self.users.get(user_id)
@@ -431,12 +441,18 @@ class LocalAppStore:
                     existing["email"] = email.strip()
                 if role in {"student", "faculty"}:
                     existing["role"] = role
+                if department is not None and department.strip():
+                    existing["department"] = department.strip()
+                if roll_number is not None and roll_number.strip():
+                    existing["roll_number"] = roll_number.strip()
                 return existing
             user = {
                 "id": user_id,
                 "name": (name or "Student").strip(),
                 "email": (email or "").strip(),
                 "role": role if role in {"student", "faculty"} else "student",
+                "department": department.strip() if department and department.strip() else None,
+                "roll_number": roll_number.strip() if roll_number and roll_number.strip() else None,
                 "created_at": _now_iso(),
             }
             self.users[user_id] = user
