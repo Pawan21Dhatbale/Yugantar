@@ -24,7 +24,6 @@ import TargetRolesPage from "./pages/TargetRolesPage";
 const studentNav = [
   { to: "/", label: "Home", icon: LayoutDashboard, end: true },
   { to: "/skills", label: "My Skills", icon: Network },
-  { to: "/roles", label: "Job Roles", icon: BriefcaseBusiness },
   { to: "/roadmap", label: "Study Plan", icon: BookOpen },
   { to: "/assessments", label: "Quick Tests", icon: Award },
 ];
@@ -167,7 +166,6 @@ function Shell() {
               <>
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/skills" element={<SkillProfilePage />} />
-                <Route path="/roles" element={<TargetRolesPage />} />
                 <Route path="/roadmap" element={<RoadmapPage />} />
                 <Route path="/assessments" element={<AssessmentsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
