@@ -8,14 +8,11 @@ supabase>=2.7,<3
 PyJWT[crypto]>=2.8,<3
 google-genai>=2.30.1
 # Embeddings use Gemini Embeddings API (gemini-embedding-001, 768-dim)
-# instead of PyTorch sentence-transformers to stay well under Render's 512 MB RAM limit.
-scikit-learn>=1.5,<2
-pandas>=2.2,<4
-numpy>=1.26,<3
+# and analytics uses pure Python averages — no PyTorch/pandas/numpy/scikit-learn bloat
+# so Vercel serverless builds stay fast and well under the 250 MB limit.
 networkx>=3.3,<4
 PyMuPDF>=1.24,<2
 pdfplumber>=0.11,<1
-PyGithub>=2.3,<3
 pytest>=8,<9
 pytest-asyncio>=0.23,<2
 ruff>=0.6,<1

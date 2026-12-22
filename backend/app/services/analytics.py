@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
+
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values) if values else 0.0
 
 
 def compute_department_heatmap(store: Any, dept_id: str, role_id: str = "role-backend") -> dict[str, Any]:
@@ -49,21 +51,18 @@ def compute_department_heatmap(store: Any, dept_id: str, role_id: str = "role-ba
             if st_idx < len(preview_students):
                 matrix.append([st_idx, s_idx, round(p, 2)])
 
-        arr_p = np.array(profs, dtype=float)
-        arr_c = np.array(confs, dtype=float)
-        arr_e = np.array(effs, dtype=float)
-        pct_meeting = round(float(np.mean(arr_p >= req_level) * 100.0), 1)
-        pct_verified_meeting = round(float(np.mean(arr_e >= req_level * 0.7) * 100.0), 1)
+        pct_meeting = round((sum(1 for x in profs if x >= req_level) / len(profs)) * 100.0, 1) if profs else 0.0
+        pct_verified_meeting = round((sum(1 for x in effs if x >= req_level * 0.7) / len(effs)) * 100.0, 1) if effs else 0.0
 
         skill_summaries.append(
             {
                 "skill_id": sid,
                 "skill_name": skills_map.get(sid, {}).get("canonical_name", sid),
                 "required_level": req_level,
-                "avg_proficiency": round(float(np.mean(arr_p)), 2),
-                "avg_confidence": round(float(np.mean(arr_c)), 2),
-                "avg_effective_level": round(float(np.mean(arr_e)), 2),
-                "cohort_gap": round(max(0.0, req_level - float(np.mean(arr_e))), 2),
+                "avg_proficiency": round(_mean(profs), 2),
+                "avg_confidence": round(_mean(confs), 2),
+                "avg_effective_level": round(_mean(effs), 2),
+                "cohort_gap": round(max(0.0, req_level - _mean(effs)), 2),
                 "pct_meeting_claimed": pct_meeting,
                 "pct_meeting_verified": pct_verified_meeting,
             }
