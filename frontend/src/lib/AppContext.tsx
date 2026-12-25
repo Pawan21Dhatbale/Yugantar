@@ -39,7 +39,7 @@ function readStoredUser(): LocalUser | null {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<LocalUser | null>(() => readStoredUser());
   const [roles, setRoles] = useState<RoleSummary[]>([]);
-  const [activeRoleId, setActiveRoleId] = useState("role-backend");
+  const [activeRoleId, setActiveRoleId] = useState("role-fullstack");
   const [selectedSkillForVerify, setSelectedSkillForVerify] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);

@@ -14,29 +14,44 @@ import { useAppContext } from "../lib/AppContext";
 
 const STATUS_STYLE: Record<string, { bg: string; border: string; text: string; badge: string; label: string }> = {
   met: { bg: "#ecfdf5", border: "#10b981", text: "#065f46", badge: "bg-emerald-100 text-emerald-800", label: "Ready" },
-  verify: { bg: "#fffbeb", border: "#f59e0b", text: "#92400e", badge: "bg-amber-100 text-amber-800", label: "Take quick test" },
+  verify: { bg: "#eff6ff", border: "#2563eb", text: "#1e40af", badge: "bg-blue-50 text-blue-700", label: "Take quick test" },
   gap: { bg: "#fff1f2", border: "#f43f5e", text: "#9f1239", badge: "bg-rose-100 text-rose-800", label: "Learn next" },
   locked_by_prereq: { bg: "#f1f5f9", border: "#64748b", text: "#334155", badge: "bg-slate-200 text-slate-700", label: "Learn basics first" },
 };
 
 export default function RoadmapPage() {
-  const { activeRoleId, refreshKey, setSelectedSkillForVerify } = useAppContext();
+  const { activeRoleId, refreshKey, refreshAll, setSelectedSkillForVerify } = useAppContext();
   const navigate = useNavigate();
   const [data, setData] = useState<RoadmapResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"checklist" | "map">("checklist");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [resourceSkillFilter, setResourceSkillFilter] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setError(null);
+    setData(null);
+    setSelectedId(null);
+    setResourceSkillFilter(null);
+    setStatusFilter("all");
     api
       .roadmap(activeRoleId)
       .then((res) => {
+        if (cancelled) return;
         setData(res);
         setSelectedId((prev) => (prev && res.nodes.some((n) => n.id === prev) ? prev : res.nodes[0]?.id ?? null));
       })
-      .catch((err: Error) => setError(err.message));
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not build the study plan.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeRoleId, refreshKey]);
 
   const rfNodes: Node[] = useMemo(() => {
@@ -54,7 +69,7 @@ export default function RoadmapPage() {
                 {n.label}
               </div>
               <div className="mt-1 text-[10px] opacity-80" style={{ color: s.text }}>
-                Proven {n.effective_level.toFixed(1)} · Trust {Math.round(n.confidence * 100)}%
+                Evidence-weighted {n.effective_level.toFixed(1)} / 5 · Confidence {Math.round(n.confidence * 100)}%
               </div>
             </div>
           ),
@@ -66,7 +81,7 @@ export default function RoadmapPage() {
           padding: "8px 12px",
           width: 190,
           opacity: dimmed ? 0.25 : 1,
-          boxShadow: selectedId === n.id ? "0 0 0 3px rgba(15,107,86,0.28)" : "0 1px 2px rgba(15,23,42,0.06)",
+          boxShadow: selectedId === n.id ? "0 0 0 3px rgba(37,99,235,0.20)" : "0 1px 2px rgba(15,23,42,0.06)",
         },
       };
     });
@@ -80,7 +95,7 @@ export default function RoadmapPage() {
       target: e.target,
       animated: e.animated,
       style: {
-        stroke: e.relationship_type === "PREREQUISITE_OF" ? "#1F6E4A" : "#94a3b8",
+        stroke: e.relationship_type === "PREREQUISITE_OF" ? "#2563EB" : "#94a3b8",
         strokeWidth: e.relationship_type === "PREREQUISITE_OF" ? 2 : 1.5,
         strokeDasharray: e.relationship_type === "RELATED_TO" ? "5 4" : undefined,
       },
@@ -88,19 +103,42 @@ export default function RoadmapPage() {
         type: MarkerType.ArrowClosed,
         width: 14,
         height: 14,
-        color: e.relationship_type === "PREREQUISITE_OF" ? "#1F6E4A" : "#94a3b8",
+        color: e.relationship_type === "PREREQUISITE_OF" ? "#2563EB" : "#94a3b8",
       },
     }));
   }, [data]);
 
   const selectedNode = data?.nodes.find((n) => n.id === selectedId) ?? null;
+  const selectedNodeStyle = STATUS_STYLE[selectedNode?.status ?? "gap"] ?? STATUS_STYLE.gap;
 
   if (error) {
-    return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">{error}</div>;
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        <p>{error}</p>
+        <button
+          type="button"
+          onClick={refreshAll}
+          className="mt-3 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold hover:bg-amber-100"
+        >
+          Retry roadmap
+        </button>
+      </div>
+    );
   }
   if (!data) {
     return <div className="rounded-2xl border border-brand-line bg-white p-10 text-center text-sm text-slate-500">Building your study plan…</div>;
   }
+
+  const filteredResources = resourceSkillFilter
+    ? data.recommended_resources.filter((resource) =>
+        resource.skills_covered.some((skill) => skill.skill_id === resourceSkillFilter),
+      )
+    : data.recommended_resources;
+  const resourceFilterLabel = data.nodes.find((node) => node.id === resourceSkillFilter)?.label;
+  const showLearningResources = (skillId: string) => {
+    setResourceSkillFilter(skillId);
+    document.getElementById("recommended-resources")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const grouped = {
     verify: data.nodes.filter((n) => n.status === "verify"),
@@ -108,6 +146,13 @@ export default function RoadmapPage() {
     locked_by_prereq: data.nodes.filter((n) => n.status === "locked_by_prereq"),
     met: data.nodes.filter((n) => n.status === "met"),
   };
+  const selectedStatusLabel = selectedNode
+    ? selectedNode.status === "met"
+      ? selectedNode.is_role_requirement
+        ? "Readiness threshold reached"
+        : "Prerequisite available"
+      : STATUS_STYLE[selectedNode.status]?.label ?? selectedNode.status
+    : "";
 
   return (
     <div className="space-y-6">
@@ -169,15 +214,19 @@ export default function RoadmapPage() {
           );
         })}
       </div>
+      <p className="text-[11px] leading-relaxed text-slate-500">
+        A role skill reaches the readiness threshold at 78% of its target level with at least 55% evidence
+        confidence. Non-role prerequisites are considered ready at an evidence-weighted level of 2/5.
+      </p>
 
       {viewMode === "checklist" ? (
         <section className="grid gap-4 md:grid-cols-2">
           {(
             [
-              ["gap", "1. Start With These (Missing Basics)", "Learn these first — other skills depend on them."],
-              ["verify", "2. Take a Quick Test (Already Listed)", "You added these, now prove them with a short quiz."],
-              ["locked_by_prereq", "3. Learn Later (After Basics)", "Finish the basics above before jumping here."],
-              ["met", "4. Done & Proven", "You already meet what this job asks for."],
+              ["gap", "1. Open Skill Gaps", "Build these skills; no unmet prerequisite currently blocks them."],
+              ["verify", "2. Verify Existing Skills", "Your claimed level is near the target, but needs stronger proof."],
+              ["locked_by_prereq", "3. Learn Prerequisites First", "Build the listed foundations before tackling these skills."],
+              ["met", "4. Ready Foundations & Thresholds", "Prerequisites are available or a role-readiness threshold is reached."],
             ] as const
           )
             .filter(([key]) => statusFilter === "all" || statusFilter === key)
@@ -203,21 +252,28 @@ export default function RoadmapPage() {
                             <p className="text-sm font-semibold text-slate-900">{n.label}</p>
                             <p className="text-[11px] text-slate-500">
                               {n.prerequisites.length > 0 ? `First learn: ${n.prerequisites.join(", ")}` : "No basics needed"}
-                              {" · "}Trust {Math.round(n.confidence * 100)}%
+                              {" · "}Evidence confidence {Math.round(n.confidence * 100)}%
                             </p>
                           </div>
                           {key !== "met" ? (
                             <button
+                              type="button"
                               onClick={() => {
-                                setSelectedSkillForVerify(n.id);
-                                navigate("/assessments");
+                                if (n.status === "verify") {
+                                  setSelectedSkillForVerify(n.id);
+                                  navigate("/assessments");
+                                } else {
+                                  showLearningResources(n.id);
+                                }
                               }}
                               className="shrink-0 rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
                             >
-                              Test
+                              {n.status === "verify" ? "Take test" : "Learn"}
                             </button>
                           ) : (
-                            <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                            <span title={n.is_role_requirement ? "Readiness threshold reached" : "Prerequisite skill available"}>
+                              <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                            </span>
                           )}
                         </li>
                       ))}
@@ -245,23 +301,25 @@ export default function RoadmapPage() {
           <aside className="flex flex-col justify-between rounded-2xl border border-brand-line bg-white p-5 ">
             {selectedNode ? (
               <div>
-                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[selectedNode.status].badge}`}>
-                  {STATUS_STYLE[selectedNode.status].label}
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${selectedNodeStyle.badge}`}>
+                  {selectedStatusLabel}
                 </span>
                 <h2 className="mt-3 text-xl font-bold text-slate-900">{selectedNode.label}</h2>
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-xl bg-brand-canvas p-3">
-                    <p className="text-slate-500">Listed</p>
+                    <p className="text-slate-500">Claimed level</p>
                     <p className="text-lg font-bold">{selectedNode.current_level.toFixed(1)} / 5</p>
                   </div>
                   <div className="rounded-xl bg-brand-canvas p-3">
-                    <p className="text-slate-500">Trust</p>
+                    <p className="text-slate-500">Evidence confidence</p>
                     <p className="text-lg font-bold text-brand">{Math.round(selectedNode.confidence * 100)}%</p>
                   </div>
                   <div className="rounded-xl bg-brand-canvas p-3">
-                    <p className="text-slate-500">Job Needs</p>
-                    <p className="text-lg font-bold">{selectedNode.required_level ? `${selectedNode.required_level}/5` : "Basic"}</p>
+                    <p className="text-slate-500">Role target</p>
+                    <p className="text-lg font-bold">
+                      {selectedNode.required_level !== null ? `${selectedNode.required_level}/5` : "Prerequisite"}
+                    </p>
                   </div>
                   <div className="rounded-xl bg-brand-canvas p-3">
                     <p className="text-slate-500">Opens Next</p>
@@ -284,15 +342,25 @@ export default function RoadmapPage() {
                   )}
                 </div>
 
-                {selectedNode.status !== "met" && (
+                {selectedNode.status === "verify" && (
                   <button
+                    type="button"
                     onClick={() => {
                       setSelectedSkillForVerify(selectedNode.id);
                       navigate("/assessments");
                     }}
                     className="mt-5 w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
                   >
-                    Take a Quick Test →
+                    Verify with a quick assessment →
+                  </button>
+                )}
+                {(selectedNode.status === "gap" || selectedNode.status === "locked_by_prereq") && (
+                  <button
+                    type="button"
+                    onClick={() => showLearningResources(selectedNode.id)}
+                    className="mt-5 w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
+                  >
+                    View matched learning resources →
                   </button>
                 )}
               </div>
@@ -314,7 +382,7 @@ export default function RoadmapPage() {
             Best Order to Follow
           </div>
           <ol className="space-y-2.5">
-            {data.ordered_steps.slice(0, 10).map((step) => (
+            {data.ordered_steps.length ? data.ordered_steps.slice(0, 10).map((step) => (
               <li key={step.skill_id} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-brand-canvas/70 p-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">
                   {step.step}
@@ -329,17 +397,33 @@ export default function RoadmapPage() {
                   {STATUS_STYLE[step.status]?.label ?? step.status}
                 </span>
               </li>
-            ))}
+            )) : (
+              <li className="rounded-xl bg-brand-canvas p-3 text-xs leading-relaxed text-slate-500">
+                No learning steps are needed for the current role profile.
+              </li>
+            )}
           </ol>
         </div>
 
-        <div className="rounded-2xl border border-brand-line bg-white p-5 ">
-          <div className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
-            <Sparkles size={18} className="text-brand" />
-            Helpful Free Projects & Guides
+        <div id="recommended-resources" className="scroll-mt-24 rounded-2xl border border-brand-line bg-white p-5 ">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold text-slate-900">
+              <Sparkles size={18} className="text-brand" />
+              Helpful Free Projects & Guides
+            </div>
+            {resourceFilterLabel && (
+              <button
+                type="button"
+                onClick={() => setResourceSkillFilter(null)}
+                className="rounded-full border border-brand-line px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-brand-canvas"
+              >
+                {resourceFilterLabel} · Show all
+              </button>
+            )}
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {data.recommended_resources.map((res) => (
+          {filteredResources.length ? (
+            <div className="grid gap-3 md:grid-cols-2">
+            {filteredResources.map((res) => (
               <div key={res.id} className="flex flex-col justify-between rounded-xl border border-brand-line p-4">
                 <div>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -370,7 +454,14 @@ export default function RoadmapPage() {
                 </a>
               </div>
             ))}
-          </div>
+            </div>
+          ) : (
+            <p className="rounded-xl bg-brand-canvas p-4 text-xs leading-relaxed text-slate-500">
+              {resourceFilterLabel
+                ? `No curated resources are currently mapped to ${resourceFilterLabel}. You can review all available recommendations or choose another skill.`
+                : "No learning resources currently match the skills in this roadmap."}
+            </p>
+          )}
         </div>
       </section>
     </div>

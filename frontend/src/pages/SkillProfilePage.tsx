@@ -1,6 +1,7 @@
-import { FileText, Github, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowUpRight, BookOpen, CircleAlert, FileText, Github, Plus, Target, Trash2, TrendingUp, Upload } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { api, type EvidenceResponse } from "../lib/api";
+import { useNavigate } from "react-router-dom";
+import { api, type EvidenceResponse, type RoleAnalysisResponse, type RoleRequirement } from "../lib/api";
 import { useAppContext } from "../lib/AppContext";
 
 const STATUS_BADGE: Record<string, { style: string; label: string }> = {
@@ -17,9 +18,37 @@ const LEVEL_LABELS: Record<number, string> = {
   5: "5 – Expert",
 };
 
+const GAP_STATUS: Record<
+  RoleAnalysisResponse["items"][number]["action_bucket"],
+  { label: string; classes: string }
+> = {
+  met: { label: "Readiness threshold", classes: "border-emerald-200 bg-emerald-50 text-emerald-800" },
+  verify: { label: "Needs verification", classes: "border-amber-200 bg-amber-50 text-amber-800" },
+  learn: { label: "Learning gap", classes: "border-rose-200 bg-rose-50 text-rose-800" },
+  learn_and_verify: {
+    label: "Learn and verify",
+    classes: "border-violet-200 bg-violet-50 text-violet-800",
+  },
+};
+
+const EVIDENCE_SOURCE_LABELS: Record<string, string> = {
+  assessment: "Assessment",
+  coursework: "Coursework",
+  github: "GitHub",
+  interview: "Interview",
+  project: "Project",
+  resume: "Resume or self-reported",
+};
+
 export default function SkillProfilePage() {
-  const { activeRoleId, refreshKey, refreshAll } = useAppContext();
+  const { activeRoleId, refreshKey, refreshAll, setSelectedSkillForVerify } = useAppContext();
+  const navigate = useNavigate();
   const [data, setData] = useState<EvidenceResponse | null>(null);
+  const [analysis, setAnalysis] = useState<RoleAnalysisResponse | null>(null);
+  const [roleRequirements, setRoleRequirements] = useState<RoleRequirement[]>([]);
+  const [analysisLoading, setAnalysisLoading] = useState(true);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [requirementsError, setRequirementsError] = useState<string | null>(null);
   const [skillsList, setSkillsList] = useState<Array<{ id: string; canonical_name: string }>>([]);
 
   // Manual entry form
@@ -50,6 +79,44 @@ export default function SkillProfilePage() {
     loadSkills();
     api.evidence().then(setData).catch((e: Error) => setToast({ kind: "err", text: e.message }));
   }, [refreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAnalysisLoading(true);
+    setAnalysisError(null);
+    setRequirementsError(null);
+    setAnalysis(null);
+    setRoleRequirements([]);
+
+    api
+      .analyzeRole(activeRoleId)
+      .then((result) => {
+        if (!cancelled) setAnalysis(result);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setAnalysisError(err instanceof Error ? err.message : "Could not analyze this target role.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAnalysisLoading(false);
+      });
+
+    api
+      .roleRequirements(activeRoleId)
+      .then((result) => {
+        if (!cancelled) setRoleRequirements(result.requirements);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setRequirementsError(err instanceof Error ? err.message : "Could not load role requirement sources.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeRoleId, refreshKey]);
 
   const handleAddManual = async (e: FormEvent) => {
     e.preventDefault();
@@ -159,12 +226,15 @@ export default function SkillProfilePage() {
     }
   };
 
+  const requirementBySkill = new Map(roleRequirements.map((requirement) => [requirement.skill_id, requirement]));
+  const evidenceBySkill = new Map((data?.profiles ?? []).map((profile) => [profile.skill_id, profile]));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand">Your Skills & Proof</p>
-          <h1 className="text-3xl font-bold tracking-tight text-brand-ink">My Skills</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-brand-ink">Skill Profile &amp; Gap Analysis</h1>
           <p className="mt-1 text-sm text-slate-600">
             Add your own skills below. Self-added or resume skills start as <strong>"Not proven yet"</strong> (max 30% trust) until you prove them with GitHub or a quick test.
           </p>
@@ -190,6 +260,238 @@ export default function SkillProfilePage() {
           {toast.text}
         </div>
       )}
+
+      <section className="rounded-2xl border border-brand-line bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand">
+              <Target size={14} /> Target-role analysis
+            </p>
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">
+              {analysis?.target_role ?? "Skill-gap analysis"}
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
+              Your evidence-weighted skill levels are compared with this role’s configured requirements.
+              A low evidence score means “needs proof,” not necessarily “you lack the skill.”
+            </p>
+          </div>
+          {analysis?.next_best_action && (
+            <button
+              type="button"
+              onClick={() => {
+                if (analysis.next_best_action?.type === "verify") {
+                  setSelectedSkillForVerify(analysis.next_best_action.skill_id);
+                  navigate("/assessments");
+                } else {
+                  navigate("/roadmap");
+                }
+              }}
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-hover"
+            >
+              {analysis.next_best_action.cta_label} <ArrowUpRight size={14} />
+            </button>
+          )}
+        </div>
+
+        {analysisLoading ? (
+          <p className="mt-5 rounded-lg bg-brand-canvas p-4 text-sm text-slate-600">
+            Calculating skill gaps for the selected role…
+          </p>
+        ) : analysisError ? (
+          <div className="mt-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <CircleAlert size={17} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">Could not calculate this role’s skill gaps.</p>
+              <p className="mt-1">{analysisError}</p>
+              <button
+                type="button"
+                onClick={refreshAll}
+                className="mt-2 font-semibold underline underline-offset-2"
+              >
+                Retry analysis
+              </button>
+            </div>
+          </div>
+        ) : analysis ? (
+          <>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                {
+                  label: "Claimed readiness",
+                  value: `${analysis.claimed_readiness}%`,
+                  detail: "Based on self-reported levels",
+                  icon: TrendingUp,
+                },
+                {
+                  label: "Evidence-weighted readiness",
+                  value: `${analysis.verified_readiness}%`,
+                  detail: "Levels weighted by evidence confidence",
+                  icon: Target,
+                },
+                {
+                  label: "At readiness threshold",
+                  value: `${analysis.met_count} / ${analysis.items.length}`,
+                  detail: "At least 78% of the role level and 55% evidence confidence",
+                  icon: BookOpen,
+                },
+                {
+                  label: "Skills to verify",
+                  value: String(analysis.unverified_count),
+                  detail: "Claims that need stronger proof",
+                  icon: CircleAlert,
+                },
+              ].map(({ label, value, detail, icon: Icon }) => (
+                <div key={label} className="rounded-xl border border-brand-line bg-brand-canvas/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-slate-600">{label}</p>
+                    <Icon size={15} className="shrink-0 text-brand" />
+                  </div>
+                  <p className="mt-2 text-2xl font-bold tabular-nums text-brand-ink">{value}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{detail}</p>
+                </div>
+              ))}
+            </div>
+
+            {analysis.has_entries === false && (
+              <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                No skill evidence is recorded yet. The current scores are a cold start, not an assessment of your ability.
+                Add skills or evidence below to personalize this analysis.
+              </p>
+            )}
+
+            {requirementsError && (
+              <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                Requirement source excerpts could not be loaded: {requirementsError}
+              </p>
+            )}
+
+            <div className="mt-5 flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/70 p-3 text-[11px] leading-relaxed text-blue-900">
+              <CircleAlert size={14} className="mt-0.5 shrink-0" />
+              <p>
+                Proven level = claimed level × evidence confidence. Learning priority = importance × learning gap ×
+                prerequisite unlock weight. Priority scores rank next actions; they are not placement probabilities.
+              </p>
+            </div>
+
+            {analysis.items.length > 0 ? (
+              <div className="mt-5 space-y-3">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <h3 className="font-semibold text-brand-ink">Prioritized skill requirements</h3>
+                  <p className="text-[11px] text-slate-500">Sorted by learning priority, then verification priority</p>
+                </div>
+                {analysis.items.map((item, index) => {
+                  const status = GAP_STATUS[item.action_bucket];
+                  const requirement = requirementBySkill.get(item.skill_id);
+                  const evidenceProfile = evidenceBySkill.get(item.skill_id);
+                  const targetWidth = Math.max(0, Math.min(100, (item.required_level / 5) * 100));
+                  const claimedWidth = Math.max(0, Math.min(100, (item.current_level / 5) * 100));
+                  const provenWidth = Math.max(0, Math.min(100, (item.effective_level / 5) * 100));
+
+                  return (
+                    <article key={item.skill_id} className="rounded-xl border border-brand-line p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-canvas text-xs font-bold text-brand">
+                            {index + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <h4 className="font-semibold text-brand-ink">{item.skill_name}</h4>
+                            <p className="mt-1 text-xs text-slate-500">
+                              Target level <strong className="text-slate-700">{item.required_level}/5</strong>
+                              <span className="mx-2">·</span>
+                              Learning gap <strong className="text-slate-700">{item.learning_gap}/5</strong>
+                            </p>
+                          </div>
+                        </div>
+                        <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${status.classes}`}>
+                          {status.label}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 grid gap-2 text-[11px] sm:grid-cols-[130px_1fr_42px] sm:items-center">
+                        <span className="font-medium text-slate-600">Claimed level</span>
+                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-amber-400" style={{ width: `${claimedWidth}%` }} />
+                        </div>
+                        <span className="font-semibold tabular-nums text-slate-700">{item.current_level}/5</span>
+
+                        <span className="font-medium text-slate-600">Evidence-weighted</span>
+                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-blue-600" style={{ width: `${provenWidth}%` }} />
+                        </div>
+                        <span className="font-semibold tabular-nums text-slate-700">{item.effective_level}/5</span>
+
+                        <span className="font-medium text-slate-600">Role target</span>
+                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-slate-400" style={{ width: `${targetWidth}%` }} />
+                        </div>
+                        <span className="font-semibold tabular-nums text-slate-700">{item.required_level}/5</span>
+                      </div>
+
+                      <p className="mt-4 rounded-lg bg-brand-canvas px-3 py-2.5 text-xs leading-relaxed text-slate-700">
+                        {item.explanation}
+                      </p>
+                      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                        Evidence confidence: <strong>{Math.round(item.confidence * 100)}%</strong>
+                        <span className="mx-1.5">·</span>
+                        Sources:{" "}
+                        {data
+                          ? evidenceProfile?.source_types.length
+                            ? evidenceProfile.source_types
+                                .map((source) => EVIDENCE_SOURCE_LABELS[source] ?? source.replace(/_/g, " "))
+                                .join(", ")
+                            : "No evidence recorded"
+                          : "Evidence details unavailable"}
+                      </p>
+                      {requirement?.source_excerpt && (
+                        <p className="mt-2 border-l-2 border-brand-plum-border pl-3 text-[11px] italic leading-relaxed text-slate-500">
+                          Role requirement source: “{requirement.source_excerpt}”
+                        </p>
+                      )}
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[11px] leading-relaxed text-slate-500">
+                          <p>
+                            Learning priority: <strong>{item.learning_priority.toFixed(2)}</strong> = importance{" "}
+                            {item.importance_weight.toFixed(1)} × gap {item.learning_gap.toFixed(2)} × prerequisite
+                            unlock {item.unlock_weight.toFixed(2)}
+                          </p>
+                          {(item.action_bucket === "verify" || item.action_bucket === "learn_and_verify") && (
+                            <p>
+                              Verification priority: <strong>{item.verification_priority.toFixed(2)}</strong> = importance
+                              × (1 − confidence) × max(claimed level, target × 0.5)
+                            </p>
+                          )}
+                        </div>
+                        {item.action_bucket !== "met" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (item.action_bucket === "verify") {
+                                setSelectedSkillForVerify(item.skill_id);
+                                navigate("/assessments");
+                              } else {
+                                navigate("/roadmap");
+                              }
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand hover:bg-brand-canvas"
+                          >
+                            {item.action_bucket === "verify" ? "Verify skill" : "Open learning roadmap"}
+                            <ArrowUpRight size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-5 rounded-lg bg-brand-canvas p-4 text-sm text-slate-600">
+                No requirements have been configured for this role yet.
+              </p>
+            )}
+          </>
+        ) : null}
+      </section>
 
       {/* Step 1: Enter Skills Manually */}
       <section className="rounded-2xl border border-brand-border bg-white p-5 ">

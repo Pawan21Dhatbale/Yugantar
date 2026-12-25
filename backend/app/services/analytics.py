@@ -10,12 +10,12 @@ def _mean(values: list[float]) -> float:
 
 
 def compute_department_heatmap(store: Any, dept_id: str, role_id: str = "role-backend") -> dict[str, Any]:
-    """Build class skill heatmap strictly from real students who logged in or added skills."""
+    """Build an anonymized, evidence-weighted heatmap from students in one department."""
     skills_map = store.skills_by_id()
     reqs = store.get_role_requirements(role_id)
     role = store.get_role(role_id) or {"id": role_id, "title": "Target Job Role"}
 
-    cohort = store.cohort
+    cohort = [student for student in store.cohort if student.get("department_id") == dept_id]
     if not cohort:
         return {
             "department_id": dept_id,
@@ -49,10 +49,10 @@ def compute_department_heatmap(store: Any, dept_id: str, role_id: str = "role-ba
             confs.append(c)
             effs.append(e)
             if st_idx < len(preview_students):
-                matrix.append([st_idx, s_idx, round(p, 2)])
+                matrix.append([st_idx, s_idx, e])
 
         pct_meeting = round((sum(1 for x in profs if x >= req_level) / len(profs)) * 100.0, 1) if profs else 0.0
-        pct_verified_meeting = round((sum(1 for x in effs if x >= req_level * 0.7) / len(effs)) * 100.0, 1) if effs else 0.0
+        pct_verified_meeting = round((sum(1 for x in effs if x >= req_level) / len(effs)) * 100.0, 1) if effs else 0.0
 
         skill_summaries.append(
             {
@@ -76,7 +76,7 @@ def compute_department_heatmap(store: Any, dept_id: str, role_id: str = "role-ba
         "role_title": role["title"],
         "cohort_size": len(cohort),
         "is_synthetic_demo_data": False,
-        "students": [s["name"] for s in preview_students],
+        "students": [f"Student {i + 1}" for i, _ in enumerate(preview_students)],
         "skills": [skills_map.get(sid, {}).get("canonical_name", sid) for sid in skill_ids],
         "heatmap_data": matrix,
         "skill_summaries": skill_summaries,
@@ -84,10 +84,15 @@ def compute_department_heatmap(store: Any, dept_id: str, role_id: str = "role-ba
 
 
 def compute_curriculum_drift(store: Any, dept_id: str, role_id: str = "role-backend") -> dict[str, Any]:
-    """Compare what the job asks for against the college subjects faculty entered."""
+    """Compare role requirements against the department's reference and faculty-entered courses."""
     skills_map = store.skills_by_id()
     role = store.get_role(role_id) or {"id": role_id, "title": "Target Job Role"}
     reqs = store.get_role_requirements(role_id)
+    courses = [
+        course
+        for course in store.courses
+        if course.get("department_id", "dept-main") == dept_id
+    ]
 
     drift_items: list[dict[str, Any]] = []
     for req in reqs:
@@ -95,7 +100,7 @@ def compute_curriculum_drift(store: Any, dept_id: str, role_id: str = "role-back
         req_lvl = float(req["required_level"])
         covering_courses = []
         max_coverage = 0.0
-        for course in store.courses:
+        for course in courses:
             cov = course["outcomes"].get(sid)
             if cov is not None and cov > 0:
                 covering_courses.append(f"{course['code']} ({course['title']})")
@@ -140,8 +145,8 @@ def compute_curriculum_drift(store: Any, dept_id: str, role_id: str = "role-back
         "role_id": role["id"],
         "role_title": role["title"],
         "is_synthetic_demo_data": False,
-        "courses_analyzed": len(store.courses),
-        "courses": store.courses,
+        "courses_analyzed": len(courses),
+        "courses": courses,
         "summary": {
             "missing_from_syllabus": missing_count,
             "major_drift": major_count,

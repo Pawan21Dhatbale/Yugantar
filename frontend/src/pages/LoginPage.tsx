@@ -38,8 +38,8 @@ const STUDENT_BENEFITS = [
     title: "Know What Jobs Expect",
     desc: "Pick a target role or paste any job description to see the exact technical skills companies ask for.",
     icon: Target,
-    iconBg: "bg-brand-soft text-brand border-brand-border",
-    topBar: "bg-brand",
+    iconBg: "bg-blue-50 text-blue-600 border-blue-200",
+    topBar: "bg-blue-600",
   },
   {
     title: "See Your Real Readiness",
@@ -53,14 +53,14 @@ const STUDENT_BENEFITS = [
     desc: "Back up resume claims with GitHub projects, quick MCQs, coding exercises, and practice interviews.",
     icon: School,
     iconBg: "bg-brand-plum-soft text-brand-plum border-brand-plum-border",
-    topBar: "bg-brand-plum",
+    topBar: "bg-indigo-500",
   },
   {
     title: "Follow an Ordered Study Plan",
     desc: "Learn foundational topics before advanced ones using a clear roadmap linked to free resources.",
     icon: BookOpen,
     iconBg: "bg-brand-warm-soft text-brand-warm-ink border-brand-warm-border",
-    topBar: "bg-brand-warm",
+    topBar: "bg-amber-500",
   },
   {
     title: "Spot Weak Areas Early",
@@ -73,8 +73,8 @@ const STUDENT_BENEFITS = [
     title: "Track Growth Over Time",
     desc: "Watch your readiness score update automatically every time you add a project or complete a quick test.",
     icon: TrendingUp,
-    iconBg: "bg-brand-sand-soft text-brand-ink border-brand-border",
-    topBar: "bg-[#B58952]",
+    iconBg: "bg-slate-100 text-slate-700 border-slate-200",
+    topBar: "bg-slate-500",
   },
 ];
 
@@ -167,32 +167,19 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-brand-canvas text-brand-ink">
       {/* ==================== TOP SECTION: LOGIN WITH ANIMATED BRIDGE BG ==================== */}
-      <section className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#faf5ec] px-4 py-14">
-        <img
-          src="/login-bg.jpg"
-          alt=""
-          aria-hidden="true"
-          className="login-bg-motion pointer-events-none absolute inset-0 h-full w-full object-cover object-center select-none"
-        />
-
-        <div
-          aria-hidden="true"
-          className="login-glow-motion pointer-events-none absolute -top-24 left-1/3 h-96 w-96 rounded-full bg-amber-200/35 blur-3xl"
-        />
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#fffaf0]/30 via-[#fffaf0]/20 to-[#1e2624]/25"
-        />
+      <section className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-14">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_#DBEAFE_0,_transparent_34%),radial-gradient(circle_at_bottom_right,_#EEF2FF_0,_transparent_38%)]" />
 
         {/* Login Card (centered right at the top, clean frosted white) */}
-        <div className="login-card-enter relative z-10 w-full max-w-md rounded-3xl border border-white/80 bg-white/[0.90] p-8 shadow-2xl shadow-stone-900/15 backdrop-blur-md">
+        <div className="login-card-enter relative z-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.25)]">
           <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-brand text-white shadow-sm">
-              <BrandMark className="h-6 w-8 text-[#F3E6D3]" />
+            <div className="grid h-12 w-12 place-items-center rounded-xl bg-blue-600 text-white shadow-sm">
+              <BrandMark className="h-6 w-8" color="#FFFFFF" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-brand-ink">DnyanSetu</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-brand-ink">
+                Dnyan<span className="text-blue-600">Setu</span>
+              </h1>
               <p className="text-sm text-brand-muted">
                 {mode === "signin"
                   ? "Sign in with your registered email"
@@ -438,7 +425,7 @@ export default function LoginPage() {
           onClick={scrollToInfo}
           className="scroll-cue-bounce relative z-10 mt-8 inline-flex items-center gap-1.5 rounded-full border border-white/75 bg-white/80 px-4 py-1.5 text-xs font-semibold text-brand-ink shadow-sm backdrop-blur-md transition hover:bg-white"
         >
-          How DnyanSetu helps students <ChevronDown size={14} className="text-brand-warm" />
+          How DnyanSetu helps students <ChevronDown size={14} className="text-blue-600" />
         </button>
       </section>
 
@@ -522,7 +509,7 @@ export default function LoginPage() {
       </section>
 
       <footer className="border-t border-brand-line bg-brand-canvas px-5 py-6 text-center text-xs text-brand-muted">
-        <strong className="font-semibold text-brand-ink">DnyanSetu</strong> · Team Yugantar · PICT TECHFIESTA&apos;27 (EE-02)
+        <strong className="font-semibold text-brand-ink">DnyanSetu</strong> · Engineering Employability Intelligence
       </footer>
     </div>
   );

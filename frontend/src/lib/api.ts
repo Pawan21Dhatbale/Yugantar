@@ -244,12 +244,38 @@ export interface MCQCompleteResponse {
   }>;
 }
 
+export interface CodingStartResponse {
+  skill_id: string;
+  judge0_configured: boolean;
+  title: string;
+  prompt: string;
+  sample_input: string;
+  expected_output: string;
+  starter_code: string;
+  message: string;
+}
+
+export interface CodingRunResponse {
+  configured: boolean;
+  result: {
+    status?: { id?: number; description?: string } | null;
+    stdout?: string | null;
+    stderr?: string | null;
+    compile_output?: string | null;
+    message?: string | null;
+    time?: string | null;
+    memory?: number | null;
+  };
+}
+
 export interface CourseItem {
   id: string;
   code: string;
   title: string;
   semester: number;
   outcomes: Record<string, number>;
+  department_id: string;
+  is_reference: boolean;
 }
 
 export interface HeatmapResponse {
@@ -332,15 +358,25 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, category }),
     }),
-  listCourses: () => request<{ items: CourseItem[]; count: number }>("/local-app/courses"),
-  addCourse: (code: string, title: string, semester: number, outcomes: Record<string, number>) =>
+  listCourses: (departmentId = "dept-main") =>
+    request<{ items: CourseItem[]; count: number }>(`/local-app/courses?department_id=${encodeURIComponent(departmentId)}`),
+  addCourse: (
+    code: string,
+    title: string,
+    semester: number,
+    outcomes: Record<string, number>,
+    departmentId = "dept-main",
+  ) =>
     request<{ course: CourseItem; message: string }>("/local-app/courses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, title, semester, outcomes }),
+      body: JSON.stringify({ code, title, semester, outcomes, department_id: departmentId }),
     }),
-  deleteCourse: (courseId: string) =>
-    request<{ deleted: boolean }>(`/local-app/courses/${encodeURIComponent(courseId)}`, { method: "DELETE" }),
+  deleteCourse: (courseId: string, departmentId = "dept-main") =>
+    request<{ deleted: boolean }>(
+      `/local-app/courses/${encodeURIComponent(courseId)}?department_id=${encodeURIComponent(departmentId)}`,
+      { method: "DELETE" },
+    ),
   listRoles: () => request<{ items: RoleSummary[]; count: number }>("/roles/"),
   roleRequirements: (roleId: string) =>
     request<{ role: RoleSummary; requirements: RoleRequirement[]; count: number }>(`/roles/${roleId}/requirements`),
@@ -383,7 +419,23 @@ export const api = {
     );
   },
   ingestJD: (title: string, text: string) =>
-    request<{ mode: string; role: RoleSummary; requirements_count: number; claimed_readiness: number; verified_readiness: number; message: string }>(
+    request<{
+      mode: string;
+      role: RoleSummary;
+      requirements_count: number;
+      claimed_readiness: number;
+      verified_readiness: number;
+      skills: Array<{
+        skill_id: string;
+        canonical_name: string;
+        raw_phrase: string;
+        source_excerpt: string;
+        level_hint: number;
+        importance_weight: number;
+        requirement_type: string;
+      }>;
+      message: string;
+    }>(
       "/demo-ingestion/job-description",
       {
         method: "POST",
@@ -404,10 +456,16 @@ export const api = {
       body: JSON.stringify({ answers, role_id }),
     }),
   startCoding: (skill_id: string) =>
-    request<{ judge0_configured: boolean; title: string; prompt: string; sample_input: string; expected_output: string; starter_code: string; message: string }>(
+    request<CodingStartResponse>(
       "/assessments/coding/start",
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ skill_id }) },
     ),
+  submitCoding: (source_code: string, stdin: string, expected_output: string) =>
+    request<CodingRunResponse>("/assessments/coding/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_code, language: "python", stdin, expected_output }),
+    }),
   startInterview: (skill_id: string) =>
     request<{ interview_id: string; skill_name: string; mode: string; total_questions: number; question: string }>(
       "/interviews/start",
@@ -430,9 +488,12 @@ export const api = {
       `/interviews/${interviewId}/finish`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role_id }) },
     ),
-  heatmap: (roleId: string) => request<HeatmapResponse>(`/analytics/department/dept-main/heatmap?role_id=${encodeURIComponent(roleId)}`),
-  curriculumDrift: (roleId: string) =>
-    request<CurriculumDriftResponse>(`/analytics/department/dept-main/curriculum-drift?role_id=${encodeURIComponent(roleId)}`),
+  heatmap: (roleId: string, departmentId = "dept-main") =>
+    request<HeatmapResponse>(`/analytics/department/${encodeURIComponent(departmentId)}/heatmap?role_id=${encodeURIComponent(roleId)}`),
+  curriculumDrift: (roleId: string, departmentId = "dept-main") =>
+    request<CurriculumDriftResponse>(
+      `/analytics/department/${encodeURIComponent(departmentId)}/curriculum-drift?role_id=${encodeURIComponent(roleId)}`,
+    ),
 };
 
 export async function checkApiHealth(): Promise<boolean> {

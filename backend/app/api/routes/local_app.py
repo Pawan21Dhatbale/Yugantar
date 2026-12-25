@@ -16,7 +16,7 @@ import logging
 import re
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app.core.demo_store import demo_store
@@ -79,6 +79,7 @@ class AddCourseRequest(BaseModel):
     title: str = Field(min_length=2, max_length=120)
     semester: int = Field(default=5, ge=1, le=8)
     outcomes: dict[str, float] = Field(default_factory=dict)
+    department_id: str = Field(default="dept-main", min_length=3, max_length=120)
 
 
 @router.get("/login-hints")
@@ -200,8 +201,13 @@ async def add_custom_skill(payload: AddCustomSkillRequest):
 
 
 @router.get("/courses")
-async def list_courses():
-    return {"items": demo_store.courses, "count": len(demo_store.courses)}
+async def list_courses(department_id: str = Query(default="dept-main")):
+    items = [
+        course
+        for course in demo_store.courses
+        if course.get("department_id", "dept-main") == department_id
+    ]
+    return {"items": items, "count": len(items)}
 
 
 @router.post("/courses")
@@ -209,12 +215,21 @@ async def add_course(payload: AddCourseRequest):
     cleaned_outcomes = {
         sid: max(0.5, min(5.0, float(lvl))) for sid, lvl in payload.outcomes.items() if float(lvl) > 0
     }
-    course = demo_store.add_course(payload.code, payload.title, payload.semester, cleaned_outcomes)
+    course = demo_store.add_course(
+        payload.code,
+        payload.title,
+        payload.semester,
+        cleaned_outcomes,
+        payload.department_id,
+    )
     return {"course": course, "message": f"Saved subject {course['code']} — {course['title']}."}
 
 
 @router.delete("/courses/{course_id}")
-async def delete_course(course_id: str):
-    if not demo_store.delete_course(course_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found.")
+async def delete_course(course_id: str, department_id: str = Query(default="dept-main")):
+    if not demo_store.delete_course(course_id, department_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Subject not found in this department or it is a protected reference course.",
+        )
     return {"deleted": True}
