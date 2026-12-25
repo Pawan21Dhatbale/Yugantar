@@ -2,13 +2,15 @@
 
 import asyncio
 
+import networkx as nx
+
 from app.core.demo_store import DEMO_USER_ID, DemoPrototypeStore
 from app.services.analytics import compute_curriculum_drift, compute_department_heatmap
 from app.services.assessment_engine import complete_mcq_assessment, start_mcq_assessment
 from app.services.github_verifier import extract_github_skill_signals
 from app.services.interview_engine import finish_interview, reply_interview, start_interview
 from app.services.profile_recalibrator import aggregate_skill_evidence
-from app.services.recommender import build_role_roadmap
+from app.services.recommender import _topological_order, build_role_roadmap
 
 
 def test_duplicate_resume_bullets_never_exceed_resume_cap():
@@ -89,13 +91,14 @@ def test_analytics_and_roadmap_outputs():
     assert name_from_email("om.patil@student.dnyansetu.edu") == "Om Patil"
 
     store = DemoPrototypeStore()
-    # Starts 100% empty — zero fake students or fake courses
+    # No student rows are seeded; the reference curriculum is preloaded.
     empty_hm = compute_department_heatmap(store, "dept-main", "role-backend")
     assert empty_hm["cohort_size"] == 0
     assert empty_hm["is_synthetic_demo_data"] is False
 
     # After a real student adds a skill & faculty adds a subject, analytics updates live
-    store.ensure_user("student-om", name="Om", role="student")
+    store.ensure_user("student-om", name="Om", role="student", department="Computer Engineering")
+    store.ensure_user("student-other", name="Other", role="student", department="Electrical Engineering")
     store.add_or_update_evidence(
         {
             "student_id": "student-om",
@@ -109,14 +112,48 @@ def test_analytics_and_roadmap_outputs():
         }
     )
     store.recalibrate_skill("student-om", "python")
-    hm = compute_department_heatmap(store, "dept-main", "role-backend")
+    hm = compute_department_heatmap(store, "dept-computer-engineering", "role-backend")
     assert hm["cohort_size"] == 1
-    assert hm["students"] == ["Om"]
+    assert hm["students"] == ["Student 1"]
+    python_index = hm["skills"].index("Python")
+    python_summary = next(item for item in hm["skill_summaries"] if item["skill_id"] == "python")
+    assert hm["heatmap_data"][python_index][2] == python_summary["avg_effective_level"]
+    assert python_summary["pct_meeting_verified"] == 0.0
 
-    drift = compute_curriculum_drift(store, "dept-main", "role-backend")
-    assert drift["courses_analyzed"] == 8
+    store.add_course(
+        "CSE401",
+        "Department Capstone",
+        7,
+        {"python": 3.5},
+        "dept-computer-engineering",
+    )
+    drift = compute_curriculum_drift(store, "dept-computer-engineering", "role-backend")
+    assert drift["courses_analyzed"] == 1
     assert len(drift["items"]) > 0
+    assert drift["courses"][0]["department_id"] == "dept-computer-engineering"
+    assert compute_curriculum_drift(store, "dept-main", "role-backend")["courses_analyzed"] == 8
+    assert not store.delete_course("c-dsa", "dept-computer-engineering")
+    assert not store.delete_course(drift["courses"][0]["id"], "dept-main")
+    assert store.delete_course(drift["courses"][0]["id"], "dept-computer-engineering")
 
     roadmap = build_role_roadmap(store, "student-om", "role-backend")
     assert len(roadmap["nodes"]) > 0
     assert len(roadmap["recommended_resources"]) > 0
+
+
+def test_roadmap_order_respects_prerequisites_then_learning_priority():
+    graph = nx.DiGraph()
+    graph.add_edge("foundation", "advanced", relationship_type="PREREQUISITE_OF")
+    graph.add_node("independent")
+
+    order = _topological_order(
+        graph,
+        ["foundation", "advanced", "independent"],
+        {
+            "foundation": (1.0, 0.0),
+            "advanced": (10.0, 0.0),
+            "independent": (5.0, 0.0),
+        },
+    )
+
+    assert order == ["independent", "foundation", "advanced"]

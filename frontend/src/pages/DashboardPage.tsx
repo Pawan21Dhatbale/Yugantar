@@ -1,433 +1,590 @@
-import ReactECharts from "echarts-for-react";
 import {
-  AlertTriangle,
-  ArrowRight,
-  Award,
-  PlusCircle,
-  ShieldCheck,
+  ArrowUpRight,
+  AlertCircle,
+  Check,
+  Circle,
+  Clock3,
+  Code2,
+  ExternalLink,
+  Github,
+  GraduationCap,
   Sparkles,
   Target,
-  TrendingUp,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import StatCard from "../components/StatCard";
-import { api, type ReadinessSnapshot, type RoleAnalysisResponse } from "../lib/api";
+import type { ReactNode } from "react";
+import {
+  Legend,
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+  Tooltip,
+} from "recharts";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { api, type RoleAnalysisResponse, type RoadmapResponse } from "../lib/api";
 import { useAppContext } from "../lib/AppContext";
 
-const BUCKET_STYLES: Record<string, string> = {
-  met: "bg-brand-ok-soft text-brand-ok border-brand-ok-border",
-  verify: "bg-brand-warm-soft text-brand-warm-ink border-brand-warm-border",
-  learn_and_verify: "bg-brand-plum-soft text-brand-plum-ink border-brand-plum-border",
-  learn: "bg-brand-rose-soft text-brand-rose-ink border-brand-rose-border",
-};
+const cardClass =
+  "rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6";
 
-const BUCKET_LABELS: Record<string, string> = {
-  met: "Ready",
-  verify: "Needs a quick test",
-  learn_and_verify: "Learn & test",
-  learn: "Need to learn",
-};
+function CardHeading({
+  eyebrow,
+  title,
+  icon: Icon,
+}: {
+  eyebrow: string;
+  title: string;
+  icon: typeof Target;
+}) {
+  return (
+    <div className="mb-5 flex items-start justify-between gap-3">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{eyebrow}</p>
+        <h2 className="mt-1 text-base font-semibold tracking-tight text-slate-900">{title}</h2>
+      </div>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 text-slate-500">
+        <Icon size={17} strokeWidth={1.8} />
+      </span>
+    </div>
+  );
+}
 
-function getGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 12) return "Good Morning";
-  if (h < 17) return "Good Afternoon";
-  return "Good Evening";
+function ReadinessRing({ score }: { score: number }) {
+  const normalizedScore = Math.max(0, Math.min(100, score));
+  const circumference = 2 * Math.PI * 41;
+
+  return (
+    <div className="flex items-center gap-5">
+      <div className="relative h-[118px] w-[118px] shrink-0">
+        <svg
+          viewBox="0 0 100 100"
+          className="h-full w-full -rotate-90"
+          role="img"
+          aria-label={`${Math.round(normalizedScore)}% verified readiness`}
+        >
+          <circle cx="50" cy="50" r="41" fill="none" stroke="#E2E8F0" strokeWidth="8" />
+          <circle
+            cx="50"
+            cy="50"
+            r="41"
+            fill="none"
+            stroke="#2563EB"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={`${(normalizedScore / 100) * circumference} ${circumference}`}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[29px] font-bold leading-none tracking-tight text-slate-900">
+            {Math.round(normalizedScore)}%
+          </span>
+          <span className="mt-1 text-[10px] font-medium text-slate-500">verified readiness</span>
+        </div>
+      </div>
+      <div className="min-w-0">
+        <p className="mt-2 text-xs leading-relaxed text-slate-500">
+          Proficiency weighted by the confidence of your recorded evidence.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export default function DashboardPage() {
-  const { user, activeRoleId, refreshKey, setSelectedSkillForVerify } = useAppContext();
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const { user, activeRoleId, refreshKey, refreshAll } = useAppContext();
   const [analysis, setAnalysis] = useState<RoleAnalysisResponse | null>(null);
-  const [snapshots, setSnapshots] = useState<ReadinessSnapshot[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
+    let cancelled = false;
     setLoading(true);
     setError(null);
-    Promise.all([api.analyzeRole(activeRoleId), api.history(activeRoleId)])
-      .then(([a, h]) => {
-        if (active) {
-          setAnalysis(a);
-          setSnapshots(h.snapshots);
+    setAnalysis(null);
+    setRoadmap(null);
+
+    Promise.all([api.analyzeRole(activeRoleId), api.roadmap(activeRoleId)])
+      .then(([analysisResult, roadmapResult]) => {
+        if (cancelled) return;
+        setAnalysis(analysisResult);
+        setRoadmap(roadmapResult);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load dashboard data.");
         }
       })
-      .catch((err: Error) => {
-        if (active) setError(err.message);
-      })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!cancelled) setLoading(false);
       });
+
     return () => {
-      active = false;
+      cancelled = true;
     };
   }, [activeRoleId, refreshKey]);
 
-  if (loading && !analysis) {
+  useEffect(() => {
+    if (hash === "#market-fit") {
+      document.getElementById("market-fit")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [hash]);
+
+  const benchmarkData = useMemo(
+    () =>
+      (analysis?.items ?? []).slice(0, 6).map((item) => ({
+        skill: item.skill_name,
+        you: Math.round((item.effective_level / 5) * 100),
+        industry: Math.round((item.required_level / 5) * 100),
+      })),
+    [analysis],
+  );
+  const skillGroups = useMemo(
+    () => [
+      {
+        title: "Readiness threshold",
+        detail: "At least 78% of the role level and 55% evidence confidence",
+        items: (analysis?.items ?? [])
+          .filter((item) => item.action_bucket === "met")
+          .map((item) => ({
+            label: item.skill_name,
+            detail: `Proven ${item.effective_level}/5 of ${item.required_level}/5; evidence confidence ${Math.round(item.confidence * 100)}%.`,
+          })),
+        className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+        markerClass: "bg-emerald-500",
+      },
+      {
+        title: "Needs verification",
+        detail: "Your claimed level needs stronger evidence",
+        items: (analysis?.items ?? [])
+          .filter((item) => item.action_bucket === "verify")
+          .map((item) => ({
+            label: item.skill_name,
+            detail: `Claimed ${item.current_level}/5; evidence confidence ${Math.round(item.confidence * 100)}%.`,
+          })),
+        className: "border-amber-200 bg-amber-50 text-amber-800",
+        markerClass: "bg-amber-500",
+      },
+      {
+        title: "Skill gap",
+        detail: "Practice to reach the target role level",
+        items: (analysis?.items ?? [])
+          .filter((item) => item.action_bucket === "learn")
+          .map((item) => ({
+            label: item.skill_name,
+            detail: `Proven ${item.effective_level}/5; role target ${item.required_level}/5.`,
+          })),
+        className: "border-rose-200 bg-rose-50 text-rose-800",
+        markerClass: "bg-rose-500",
+      },
+      {
+        title: "Learn and verify",
+        detail: "Build the skill and provide practical proof",
+        items: (analysis?.items ?? [])
+          .filter((item) => item.action_bucket === "learn_and_verify")
+          .map((item) => ({
+            label: item.skill_name,
+            detail: `Proven ${item.effective_level}/5; role target ${item.required_level}/5.`,
+          })),
+        className: "border-violet-200 bg-violet-50 text-violet-800",
+        markerClass: "bg-violet-500",
+      },
+    ],
+    [analysis],
+  );
+
+  if (loading) {
     return (
-      <div className="rounded-2xl border border-brand-line bg-white p-12 text-center text-sm font-medium text-brand-muted shadow-sm">
-        Loading your scores…
+      <div className={`${cardClass} p-10 text-center text-sm text-slate-500`}>
+        Loading your target-role dashboard…
       </div>
     );
   }
 
-  if (error || !analysis) {
+  if (error || !analysis || !roadmap) {
     return (
-      <div className="rounded-2xl border border-brand-warm-border bg-brand-warm-soft p-6 text-sm text-brand-warm-ink">
-        <p className="font-bold">Could not connect to the backend</p>
-        <p className="mt-1">{error ?? "Please make sure the server is running."}</p>
+      <div className="rounded-xl border border-rose-200 bg-white p-6">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="mt-0.5 shrink-0 text-rose-600" size={18} />
+          <div>
+            <h1 className="text-sm font-semibold text-slate-900">Dashboard data unavailable</h1>
+            <p className="mt-1 text-sm text-slate-600">{error ?? "The selected role could not be analyzed."}</p>
+            <button
+              type="button"
+              onClick={refreshAll}
+              className="mt-4 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+            >
+              Try again
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
 
-  const hasEntries = Boolean(analysis.has_entries);
-  const topSkills = analysis.items.slice(0, 8);
-  const unprovenGap = Math.max(0, Math.round(analysis.claimed_readiness - analysis.verified_readiness));
-  const firstName = (user?.name || "Student").split(" ")[0];
-
-  const radarOption = {
-    tooltip: {},
-    legend: { bottom: 0, textStyle: { fontSize: 11, color: "#4A5652" } },
-    radar: {
-      indicator: topSkills.map((s) => ({ name: s.skill_name, max: 5 })),
-      radius: "60%",
-      axisName: { color: "#161E1C", fontSize: 11, fontWeight: 600 },
-      splitLine: { lineStyle: { color: "#DEDCD4" } },
-      splitArea: { areaStyle: { color: ["#FAF8F4", "#FFFFFF"] } },
-    },
-    series: [
-      {
-        type: "radar",
-        data: [
-          {
-            value: topSkills.map((s) => s.required_level),
-            name: "Job needs",
-            lineStyle: { type: "dashed", width: 2, color: "#624799" },
-            itemStyle: { color: "#624799" },
-          },
-          {
-            value: topSkills.map((s) => s.current_level),
-            name: "What you listed",
-            lineStyle: { width: 2, color: "#C96A22" },
-            itemStyle: { color: "#C96A22" },
-            areaStyle: { opacity: 0.1, color: "#C96A22" },
-          },
-          {
-            value: topSkills.map((s) => s.effective_level),
-            name: "Proven by tests",
-            lineStyle: { width: 2.5, color: "#0F6B56" },
-            itemStyle: { color: "#0F6B56" },
-            areaStyle: { opacity: 0.2, color: "#0F6B56" },
-          },
-        ],
-      },
-    ],
-  };
-
-  const gapOption = {
-    tooltip: { trigger: "axis" },
-    grid: { left: 10, right: 24, top: 18, bottom: 26, containLabel: true },
-    xAxis: { type: "value", name: "Priority", axisLabel: { color: "#4A5652", fontSize: 11 } },
-    yAxis: {
-      type: "category",
-      inverse: true,
-      data: topSkills.map((s) => s.skill_name),
-      axisLabel: { color: "#161E1C", fontSize: 11, fontWeight: 500 },
-    },
-    series: [
-      {
-        name: "Focus score",
-        type: "bar",
-        barWidth: 14,
-        data: topSkills.map((s) => ({
-          value: s.learning_priority,
-          itemStyle: {
-            borderRadius: [0, 6, 6, 0],
-            color:
-              s.action_bucket === "met"
-                ? "#147A4B"
-                : s.action_bucket === "verify"
-                  ? "#C96A22"
-                  : s.action_bucket === "learn_and_verify"
-                    ? "#624799"
-                    : "#B9382E",
-          },
-        })),
-      },
-    ],
-  };
-
-  const trendOption = {
-    tooltip: { trigger: "axis" },
-    legend: { bottom: 0, textStyle: { fontSize: 11, color: "#4A5652" } },
-    grid: { left: 16, right: 16, top: 18, bottom: 38, containLabel: true },
-    xAxis: {
-      type: "category",
-      data: snapshots.map((s, idx) => `#${idx + 1} ${s.trigger_event.replace(/_/g, " ").slice(0, 14)}`),
-      axisLabel: { color: "#4A5652", fontSize: 10 },
-    },
-    yAxis: { type: "value", min: 0, max: 100, axisLabel: { formatter: "{value}%", color: "#4A5652" } },
-    series: [
-      {
-        name: "Listed match",
-        type: "line",
-        smooth: true,
-        data: snapshots.map((s) => s.claimed_readiness),
-        lineStyle: { type: "dashed", color: "#C96A22", width: 2 },
-        itemStyle: { color: "#C96A22" },
-      },
-      {
-        name: "Proven match",
-        type: "line",
-        smooth: true,
-        data: snapshots.map((s) => s.verified_readiness),
-        lineStyle: { color: "#0F6B56", width: 3 },
-        itemStyle: { color: "#0F6B56" },
-        areaStyle: { opacity: 0.15, color: "#0F6B56" },
-      },
-    ],
-  };
+  const totalSkills = analysis.items.length;
+  const metPercent = totalSkills ? (analysis.met_count / totalSkills) * 100 : 0;
+  const averageConfidence = totalSkills
+    ? (analysis.items.reduce((sum, item) => sum + item.confidence, 0) / totalSkills) * 100
+    : 0;
+  const average = (key: "you" | "industry") =>
+    benchmarkData.length
+      ? Math.round(benchmarkData.reduce((sum, item) => sum + item[key], 0) / benchmarkData.length)
+      : 0;
+  const roadmapSteps = roadmap.ordered_steps.slice(0, 4);
+  const alignmentSkills = analysis.items.slice(0, 4);
 
   return (
-    <div className="space-y-6">
-      {/* Vibrant Light Header Banner (zero clipping, clear contrast) */}
-      <section className="relative overflow-hidden rounded-2xl border border-brand-border bg-gradient-to-br from-brand-soft via-white to-brand-warm-soft/60 p-6 shadow-sm md:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center rounded-full border border-brand-border bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-deep">
-              {getGreeting()}, {firstName}
+    <div className="mx-auto max-w-[1440px] space-y-6">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+            <Sparkles size={12} /> YOUR CAREER SNAPSHOT
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
+            Welcome, {user?.name || "Student"} <span aria-hidden="true">👋</span>
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Your path to becoming a {analysis.target_role}, at a glance.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <Clock3 size={13} /> Calculated from your saved skill evidence
+        </div>
+      </section>
+
+      {analysis.has_entries === false && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <span>
+            No skill evidence is recorded yet. These scores show a cold start, not a judgment of your ability.
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate("/skills")}
+            className="shrink-0 font-semibold text-amber-900 underline underline-offset-2"
+          >
+            Add skills and evidence
+          </button>
+        </div>
+      )}
+
+      <section className="grid gap-5 xl:grid-cols-3">
+        <article className={cardClass}>
+          <CardHeading eyebrow="Career health" title="Employability Readiness Score" icon={Target} />
+          <ReadinessRing score={analysis.verified_readiness} />
+          <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+            {[
+              { label: "Claimed readiness", score: analysis.claimed_readiness },
+              { label: "At readiness threshold", score: metPercent },
+              { label: "Evidence confidence", score: averageConfidence },
+            ].map(({ label, score }) => (
+              <div key={label} className="flex items-center gap-3">
+                <span className="w-[125px] text-xs font-medium text-slate-600">{label}</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-blue-600"
+                    style={{ width: `${Math.max(0, Math.min(100, score))}%` }}
+                  />
+                </div>
+                <span className="w-9 text-right text-xs font-semibold tabular-nums text-slate-700">
+                  {Math.round(score)}%
+                </span>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className={cardClass}>
+          <CardHeading eyebrow="You vs. role requirements" title="Skills Benchmark Comparison" icon={Code2} />
+          <div className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs">
+            <span className="inline-flex items-center gap-2 font-medium text-slate-600">
+              <span className="h-2 w-2 rounded-full bg-blue-600" /> Your evidence <b className="text-slate-900">(Avg: {average("you")}%)</b>
             </span>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-brand-ink sm:text-3xl">
-              {analysis.target_role} Match
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-brand-muted">
-              Compare the skills you say you know against what you have{" "}
-              <strong className="text-brand-ink">actually proven</strong> with GitHub, 15-question
-              quizzes, or practice interviews.
+            <span className="inline-flex items-center gap-2 font-medium text-slate-600">
+              <span className="h-2 w-2 rounded-full bg-indigo-400" /> Role requirement <b className="text-slate-900">(Avg: {average("industry")}%)</b>
+            </span>
+          </div>
+          <div className="h-[265px] w-full" aria-label="Radar chart comparing evidence-weighted skills with role requirements">
+            {benchmarkData.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={benchmarkData} outerRadius="68%">
+                <PolarGrid stroke="#E2E8F0" />
+                <PolarAngleAxis dataKey="skill" tick={{ fill: "#64748B", fontSize: 10 }} />
+                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    border: "1px solid #E2E8F0",
+                    borderRadius: 10,
+                    boxShadow: "0 8px 24px rgba(15,23,42,.08)",
+                    fontSize: 12,
+                  }}
+                  formatter={(value, name) => [`${value}%`, name === "you" ? "Your evidence" : "Role requirement"]}
+                />
+                <Radar
+                  name="Role requirement"
+                  dataKey="industry"
+                  stroke="#818CF8"
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                  fill="#818CF8"
+                  fillOpacity={0.08}
+                />
+                <Radar
+                  name="Your evidence"
+                  dataKey="you"
+                  stroke="#2563EB"
+                  strokeWidth={2.5}
+                  fill="#3B82F6"
+                  fillOpacity={0.2}
+                />
+                <Legend
+                  verticalAlign="bottom"
+                  iconType="circle"
+                  iconSize={7}
+                  formatter={(value) => <span className="text-xs text-slate-500">{value}</span>}
+                />
+                </RadarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="grid h-full place-items-center rounded-lg bg-slate-50 text-center text-xs text-slate-500">
+                No skill requirements are configured for this role yet.
+              </div>
+            )}
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400">
+            Shows up to six highest-priority role skills. Levels are scaled from 0–5.
+          </p>
+        </article>
+
+        <article className={cardClass}>
+          <CardHeading eyebrow="Your skill profile" title="Skill-Gap Matrix" icon={GraduationCap} />
+          {skillGroups.some((group) => group.items.length > 0) ? (
+            <div className="space-y-5">
+              {skillGroups
+                .filter((group) => group.items.length > 0)
+                .map((group) => (
+                  <SkillGroup
+                    key={group.title}
+                    title={group.title}
+                    detail={group.detail}
+                    items={group.items}
+                    className={group.className}
+                    markerClass={group.markerClass}
+                  />
+                ))}
+            </div>
+          ) : (
+            <p className="rounded-lg bg-slate-50 p-4 text-xs leading-relaxed text-slate-500">
+              No skill requirements are available for this role yet.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate("/roadmap")}
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+          >
+            View {roadmap.recommended_resources.length} Recommended Resources <ExternalLink size={14} />
+          </button>
+        </article>
+      </section>
+
+      <section className="grid gap-5 xl:grid-cols-2">
+        <article className={cardClass}>
+          <CardHeading eyebrow="Personalized by AI" title="AI Action Roadmap" icon={Sparkles} />
+          {roadmapSteps.length ? (
+            <div className="space-y-0">
+              {roadmapSteps.map((step, index) => (
+                <RoadmapStep
+                  key={step.skill_id}
+                  number={String(step.step).padStart(2, "0")}
+                  title={step.skill_name}
+                  detail={step.action}
+                  status={
+                    step.status === "met"
+                      ? "met"
+                      : step.status === "verify"
+                        ? "verify"
+                        : "upcoming"
+                  }
+                  last={index === roadmapSteps.length - 1}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-lg bg-slate-50 p-4 text-xs leading-relaxed text-slate-500">
+              No roadmap steps are available for this role yet.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate("/roadmap")}
+            className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-800"
+          >
+            Open full roadmap <ArrowUpRight size={14} />
+          </button>
+        </article>
+
+        <article id="market-fit" className={`${cardClass} scroll-mt-24`}>
+          <CardHeading eyebrow="Selected role · configured requirements" title="Target Role Alignment" icon={Target} />
+          <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-4">
+            <p className="text-xs font-medium text-blue-800">Skills at readiness threshold</p>
+            <p className="mt-1 flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900">
+              {analysis.met_count} of {totalSkills} skills
+              <span className="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-blue-700">
+                {Math.round(metPercent)}%
+              </span>
             </p>
           </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => navigate("/skills")}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover"
-            >
-              <PlusCircle size={16} /> Add Skills
-            </button>
-            <button
-              onClick={() => navigate("/assessments")}
-              className="inline-flex items-center gap-2 rounded-xl border border-brand-warm-border bg-brand-warm-soft px-4 py-2.5 text-sm font-bold text-brand-warm-ink transition hover:bg-[#fae2c7]"
-            >
-              Verify Skills <ArrowRight size={15} />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {!hasEntries && (
-        <section className="rounded-2xl border-2 border-dashed border-brand-border bg-white p-7 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-brand-ink">Your profile is empty right now</h2>
-          <p className="mx-auto mt-1.5 max-w-xl text-sm text-brand-muted">
-            No fake numbers are pre-loaded. Add the skills you know, upload your resume PDF, or link
-            GitHub to see your real score and study plan.
-          </p>
-          <button
-            onClick={() => navigate("/skills")}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover"
-          >
-            Add My First Skills <ArrowRight size={15} />
-          </button>
-        </section>
-      )}
-
-      {/* Restored 4 Colorful KPI StatCard Boxes */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Proven Match"
-          value={`${analysis.verified_readiness}%`}
-          detail="Score backed by tests or real code"
-          icon={<ShieldCheck size={19} />}
-          accent="ok"
-        />
-        <StatCard
-          label="Listed Match"
-          value={`${analysis.claimed_readiness}%`}
-          detail={unprovenGap > 0 ? `${unprovenGap}% still needs proof` : "Add skills to see your score"}
-          icon={<Target size={19} />}
-          accent="plum"
-        />
-        <StatCard
-          label="Needs a Quick Test"
-          value={`${analysis.unverified_count}`}
-          detail="Skills listed without proof yet"
-          icon={<AlertTriangle size={19} />}
-          accent="warm"
-        />
-        <StatCard
-          label="Skills Ready"
-          value={`${analysis.met_count} / ${analysis.items.length}`}
-          detail="Strong enough and proven"
-          icon={<Award size={19} />}
-          accent="teal"
-        />
-      </section>
-
-      {/* Best Next Step Action Box */}
-      {hasEntries && analysis.next_best_action && (
-        <section className="relative overflow-hidden rounded-2xl border border-brand-warm-border bg-gradient-to-r from-brand-warm-soft via-white to-brand-soft/60 p-5 shadow-sm md:p-6">
-          <div className="absolute bottom-0 left-0 top-0 w-1.5 bg-brand-warm" />
-          <div className="flex flex-wrap items-center justify-between gap-4 pl-2">
-            <div className="max-w-2xl">
-              <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-brand-warm-ink">
-                <Sparkles size={15} />
-                Best Next Step
+          <div className="mt-6 space-y-5">
+            {alignmentSkills.map((item) => {
+              const match =
+                item.required_level > 0
+                  ? Math.max(0, Math.min(100, (item.effective_level / item.required_level) * 100))
+                  : 100;
+              return (
+              <div key={item.skill_id}>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-xs font-medium text-slate-600">{item.skill_name}</span>
+                  <span className="text-xs font-semibold tabular-nums text-slate-800">{Math.round(match)}%</span>
+                </div>
+                <div
+                  className="h-2 overflow-hidden rounded-full bg-slate-100"
+                  role="progressbar"
+                  aria-label={`${item.skill_name} role requirement match`}
+                  aria-valuenow={Math.round(match)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${match}%` }} />
+                </div>
               </div>
-              <h2 className="text-lg font-bold text-brand-ink">{analysis.next_best_action.title}</h2>
-              <p className="mt-1 text-sm text-brand-muted">{analysis.next_best_action.reason}</p>
+              );
+            })}
+          </div>
+          <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <div>
+              <p className="text-xs text-slate-500">Evidence still to verify</p>
+              <p className="mt-0.5 text-lg font-bold tracking-tight text-slate-900">
+                {analysis.unverified_count} <span className="text-xs font-medium text-slate-500">skill{analysis.unverified_count === 1 ? "" : "s"}</span>
+              </p>
             </div>
             <button
-              onClick={() => {
-                if (analysis.next_best_action?.type === "verify") {
-                  setSelectedSkillForVerify(analysis.next_best_action.skill_id);
-                  navigate("/assessments");
-                } else {
-                  navigate("/roadmap");
-                }
-              }}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-warm px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-warm-hover"
+              type="button"
+              onClick={() => navigate("/skills")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
             >
-              {analysis.next_best_action.cta_label} <ArrowRight size={15} />
+              View skill gaps <ArrowUpRight size={14} />
             </button>
           </div>
-        </section>
-      )}
-
-      {/* Charts */}
-      <section className="grid gap-5 xl:grid-cols-2">
-        <div className="rounded-2xl border border-brand-line bg-white p-5 shadow-sm">
-          <h2 className="font-bold text-brand-ink">Your Skills vs. Job Needs</h2>
-          <p className="text-xs font-medium text-brand-muted">
-            From 0 (none) to 5 (strong) for the top 8 job skills
-          </p>
-          <ReactECharts option={radarOption} style={{ height: 320 }} />
-        </div>
-        <div className="rounded-2xl border border-brand-line bg-white p-5 shadow-sm">
-          <h2 className="font-bold text-brand-ink">What to Focus on First</h2>
-          <p className="text-xs font-medium text-brand-muted">
-            Green: ready · Amber: verify · Plum: learn &amp; test · Coral: missing
-          </p>
-          <ReactECharts option={gapOption} style={{ height: 320 }} />
-        </div>
-      </section>
-
-      {snapshots.length > 0 && (
-        <section className="rounded-2xl border border-brand-line bg-white p-5 shadow-sm">
-          <div className="mb-1 flex items-center gap-2">
-            <TrendingUp size={18} className="text-brand" />
-            <h2 className="font-bold text-brand-ink">Your Progress Over Time</h2>
+          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-400">
+            <Clock3 size={12} /> Based on this role’s configured skill requirements, not live job listings.
           </div>
-          <p className="text-xs font-medium text-brand-muted">
-            Updates automatically every time you add a skill, connect GitHub, or finish a quiz.
-          </p>
-          <ReactECharts option={trendOption} style={{ height: 240 }} />
-        </section>
-      )}
-
-      {/* Restored Structured Role Requirements Table with Inline Progress Bars */}
-      <section className="overflow-hidden rounded-2xl border border-brand-line bg-white shadow-sm">
-        <div className="border-b border-brand-line bg-brand-canvas/60 px-5 py-4">
-          <h2 className="font-bold text-brand-ink">All Skills Needed for {analysis.target_role}</h2>
-          <p className="text-xs font-medium text-brand-muted">
-            Simple deterministic scores calculated from your entries and test results
-          </p>
-        </div>
-        <div className="overflow-x-auto px-5 pb-4">
-          <table className="w-full min-w-[700px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-brand-line text-[11px] font-bold uppercase tracking-wider text-brand-muted">
-                <th className="py-3 pr-3">Skill</th>
-                <th className="py-3 pr-3">Status</th>
-                <th className="py-3 pr-3">Listed</th>
-                <th className="py-3 pr-3">Trust</th>
-                <th className="py-3 pr-3">Proven vs. Target</th>
-                <th className="py-3 pr-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-brand-line/70">
-              {analysis.items.map((item) => {
-                const pct = Math.min(100, Math.round((item.effective_level / Math.max(item.required_level, 0.1)) * 100));
-                return (
-                  <tr key={item.skill_id} className="transition hover:bg-brand-canvas/60">
-                    <td className="py-3.5 pr-3 font-semibold text-brand-ink">
-                      {item.skill_name}
-                      {item.discrepancy_flag && (
-                        <span
-                          className="ml-2 rounded-md border border-brand-rose-border bg-brand-rose-soft px-1.5 py-0.5 text-[10px] font-bold text-brand-rose-ink"
-                          title={item.discrepancy_note ?? ""}
-                        >
-                          test lower than claim
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${BUCKET_STYLES[item.action_bucket]}`}
-                      >
-                        {BUCKET_LABELS[item.action_bucket]}
-                      </span>
-                    </td>
-                    <td className="tabular-nums py-3.5 pr-3 font-medium text-brand-ink">
-                      {item.current_level.toFixed(1)}
-                    </td>
-                    <td className="tabular-nums py-3.5 pr-3 font-medium text-brand-ink">
-                      {Math.round(item.confidence * 100)}%
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-2.5 w-28 overflow-hidden rounded-full bg-brand-line">
-                          <div
-                            className={`h-full rounded-full ${
-                              item.action_bucket === "met"
-                                ? "bg-brand-ok"
-                                : item.action_bucket === "verify"
-                                  ? "bg-brand-warm"
-                                  : item.action_bucket === "learn_and_verify"
-                                    ? "bg-brand-plum"
-                                    : "bg-brand-rose"
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <span className="tabular-nums text-xs font-bold text-brand-ink">
-                          {item.effective_level.toFixed(1)} / {item.required_level.toFixed(1)}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3.5 pr-3 text-right">
-                      {item.action_bucket !== "met" ? (
-                        <button
-                          onClick={() => {
-                            setSelectedSkillForVerify(item.skill_id);
-                            navigate("/assessments");
-                          }}
-                          className="rounded-lg border border-brand-border bg-brand-soft px-3 py-1.5 text-xs font-bold text-brand-deep transition hover:bg-brand hover:text-white"
-                        >
-                          Take quick test
-                        </button>
-                      ) : (
-                        <span className="text-xs font-bold text-brand-ok">Verified ✓</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        </article>
       </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
+        <span className="inline-flex items-center gap-2"><Github size={14} /> Connect your work to keep your profile up to date.</span>
+        <button
+          type="button"
+          onClick={() => navigate("/skills")}
+          className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-800"
+        >
+          Sync GitHub &amp; resume <ArrowUpRight size={13} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SkillGroup({
+  title,
+  detail,
+  items,
+  className,
+  markerClass,
+}: {
+  title: string;
+  detail: string;
+  items: Array<{ label: string; detail: string }>;
+  className: string;
+  markerClass: string;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-start gap-2">
+        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${markerClass}`} />
+        <div>
+          <p className="text-xs font-semibold capitalize text-slate-800">{title}</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">{detail}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 pl-4">
+        {items.map((item) => (
+          <span
+            key={item.label}
+            title={item.detail}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${className}`}
+          >
+            {item.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RoadmapStep({
+  number,
+  title,
+  detail,
+  status,
+  last,
+  children,
+}: {
+  number: string;
+  title: string;
+  detail: string;
+  status: "met" | "verify" | "upcoming";
+  last: boolean;
+  children?: ReactNode;
+}) {
+  const StatusIcon = status === "met" ? Check : Circle;
+  return (
+    <div className="relative flex gap-3.5">
+      {!last && <span className="absolute bottom-0 left-[15px] top-8 w-px bg-slate-200" />}
+      <span
+        className={`relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full ${
+          status === "met"
+            ? "bg-emerald-100 text-emerald-700"
+            : status === "verify"
+              ? "border-2 border-blue-600 bg-white text-blue-600"
+              : "border border-slate-200 bg-white text-slate-300"
+        }`}
+      >
+        <StatusIcon size={status === "verify" ? 13 : 15} fill={status === "met" ? "currentColor" : "none"} />
+      </span>
+      <div className={`min-w-0 flex-1 ${last ? "pb-0" : "pb-5"}`}>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Step {number}</span>
+          {status === "met" ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <Check size={10} /> Readiness threshold
+            </span>
+          ) : status === "verify" ? (
+            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">Verify evidence</span>
+          ) : (
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Recommended</span>
+          )}
+        </div>
+        <h3 className={`mt-1 text-sm font-semibold ${status === "upcoming" ? "text-slate-500" : "text-slate-900"}`}>{title}</h3>
+        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{detail}</p>
+        {children}
+      </div>
     </div>
   );
 }

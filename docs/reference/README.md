@@ -1,1 +1,0 @@
-Project-team supplied reference images. Written architecture and decisions in docs/ are the implementation guidance.\n

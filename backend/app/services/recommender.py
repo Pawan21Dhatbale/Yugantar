@@ -9,7 +9,8 @@ Returns both:
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+import heapq
+from collections import defaultdict
 from typing import Any
 
 import networkx as nx
@@ -48,7 +49,11 @@ def _compute_layered_positions(
     return positions
 
 
-def _topological_order(subgraph: nx.DiGraph, node_ids: list[str]) -> list[str]:
+def _topological_order(
+    subgraph: nx.DiGraph,
+    node_ids: list[str],
+    priority_by_id: dict[str, tuple[float, float]],
+) -> list[str]:
     prereq_edges = [
         (u, v)
         for u, v, d in subgraph.edges(data=True)
@@ -57,20 +62,25 @@ def _topological_order(subgraph: nx.DiGraph, node_ids: list[str]) -> list[str]:
     dag = nx.DiGraph()
     dag.add_nodes_from(node_ids)
     dag.add_edges_from(prereq_edges)
+
+    def priority_key(node_id: str) -> tuple[float, float, str]:
+        learning_priority, verification_priority = priority_by_id.get(node_id, (0.0, 0.0))
+        return (-learning_priority, -verification_priority, node_id)
+
     if nx.is_directed_acyclic_graph(dag):
-        # Kahn's deterministic alphabetical tie-break
         indeg = {n: dag.in_degree(n) for n in dag.nodes()}
-        queue = deque(sorted(n for n, d in indeg.items() if d == 0))
+        queue = [(priority_key(n), n) for n, degree in indeg.items() if degree == 0]
+        heapq.heapify(queue)
         order: list[str] = []
         while queue:
-            u = queue.popleft()
+            _, u = heapq.heappop(queue)
             order.append(u)
             for v in sorted(dag.successors(u)):
                 indeg[v] -= 1
                 if indeg[v] == 0:
-                    queue.append(v)
+                    heapq.heappush(queue, (priority_key(v), v))
         return order
-    return sorted(node_ids)
+    return sorted(node_ids, key=priority_key)
 
 
 def build_role_roadmap(store: Any, student_id: str, role_id: str) -> dict[str, Any]:
@@ -165,7 +175,16 @@ def build_role_roadmap(store: Any, student_id: str, role_id: str) -> dict[str, A
 
     # Topologically ordered study steps for skills that need work
     missing_ids = [nid for nid in subgraph.nodes() if node_status[nid] != "met"]
-    ordered_ids = _topological_order(subgraph, missing_ids)
+    priority_by_id = {
+        nid: (
+            float(gap_by_id[nid]["learning_priority"]),
+            float(gap_by_id[nid]["verification_priority"]),
+        )
+        if nid in gap_by_id
+        else (0.0, 0.0)
+        for nid in missing_ids
+    }
+    ordered_ids = _topological_order(subgraph, missing_ids, priority_by_id)
     steps: list[dict[str, Any]] = []
     for step_num, nid in enumerate(ordered_ids, start=1):
         meta = skills_map.get(nid, {})

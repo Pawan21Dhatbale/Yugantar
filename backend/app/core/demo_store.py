@@ -1,12 +1,12 @@
-"""Thread-safe in-memory local store for DnyanSetu (NO fake student or class data).
+"""Thread-safe in-memory local store for DnyanSetu (NO fake student data).
 
 What IS pre-loaded:
 - Only the neutral reference catalog (starter engineering skill names, how skills
-  connect to each other, 3 common job roles, and free learning links).
+  connect to each other, 3 common job roles, free learning links, and a reference
+  Computer Engineering syllabus).
 What starts 100% EMPTY:
 - Students, skills you enter, proof items, test results, readiness history, and
-  college subjects. Everything shown on your dashboards comes ONLY from what you
-  (or other logged-in students/teachers) actually enter!
+  custom student records. Student analytics comes ONLY from what logged-in users enter.
 """
 
 from __future__ import annotations
@@ -25,6 +25,16 @@ DEMO_USER_ID = "student-default"  # kept as fallback constant for tests/default 
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def _department_id(department: str | None) -> str:
+    clean = (department or "").strip().lower()
+    if not clean or clean in {DEFAULT_DEPT_ID, DEFAULT_DEPT_NAME.lower()}:
+        return DEFAULT_DEPT_ID
+    slug = re.sub(r"[^a-z0-9]+", "-", clean).strip("-")
+    if not slug:
+        return DEFAULT_DEPT_ID
+    return slug if slug.startswith("dept-") else f"dept-{slug}"
 
 
 def _skill(
@@ -376,7 +386,7 @@ def _build_seed_resources() -> list[dict[str, Any]]:
 
 def _build_seed_courses() -> list[dict[str, Any]]:
     """Standard Computer Engineering syllabus subjects (pre-loaded for Teacher view)."""
-    return [
+    courses = [
         {"id": "c-dsa", "code": "CS201", "title": "Data Structures & Algorithms", "semester": 3, "outcomes": {"dsa": 4.0, "python": 2.5, "java": 2.5}},
         {"id": "c-dbms", "code": "CS204", "title": "Database Management Systems", "semester": 4, "outcomes": {"sql": 3.5, "db_design": 3.5, "postgresql": 1.8}},
         {"id": "c-os", "code": "CS205", "title": "Operating Systems", "semester": 4, "outcomes": {"os": 3.8, "linux": 2.0}},
@@ -386,6 +396,9 @@ def _build_seed_courses() -> list[dict[str, Any]]:
         {"id": "c-aiml", "code": "CS306", "title": "Machine Learning Fundamentals", "semester": 6, "outcomes": {"statistics": 3.2, "pandas_numpy": 2.8, "ml_fundamentals": 3.0, "nlp_llm": 1.0}},
         {"id": "c-cloud", "code": "CS402", "title": "Cloud Computing Elective", "semester": 7, "outcomes": {"cloud": 2.0, "docker": 1.2, "cicd": 0.5, "auth_security": 1.5}},
     ]
+    for course in courses:
+        course.update({"department_id": DEFAULT_DEPT_ID, "is_reference": True})
+    return courses
 
 
 class LocalAppStore:
@@ -488,6 +501,7 @@ class LocalAppStore:
                         "student_id": sid,
                         "name": user.get("name", "Student"),
                         "email": user.get("email", ""),
+                        "department_id": _department_id(user.get("department")),
                         "skills": {
                             skill_id: {
                                 "proficiency_level": float(p.get("proficiency_level", 0.0)),
@@ -622,12 +636,36 @@ class LocalAppStore:
             self.readiness_snapshots = [s for s in self.readiness_snapshots if s["student_id"] != student_id]
             self._profiles_by_student[student_id] = {}
 
-    def add_course(self, code: str, title: str, semester: int, outcomes: dict[str, float]) -> dict[str, Any]:
+    def add_course(
+        self,
+        code: str,
+        title: str,
+        semester: int,
+        outcomes: dict[str, float],
+        department_id: str = DEFAULT_DEPT_ID,
+    ) -> dict[str, Any]:
         with self._lock:
             clean_code = code.strip().upper()
-            existing = next((c for c in self.courses if c["code"] == clean_code), None)
+            clean_department_id = department_id.strip() or DEFAULT_DEPT_ID
+            existing = next(
+                (
+                    c
+                    for c in self.courses
+                    if c["code"] == clean_code
+                    and c.get("department_id", DEFAULT_DEPT_ID) == clean_department_id
+                ),
+                None,
+            )
             if existing:
-                existing.update({"title": title.strip(), "semester": semester, "outcomes": outcomes})
+                existing.update(
+                    {
+                        "title": title.strip(),
+                        "semester": semester,
+                        "outcomes": outcomes,
+                        "department_id": clean_department_id,
+                        "is_reference": False,
+                    }
+                )
                 return existing
             course = {
                 "id": f"c-{uuid.uuid4().hex[:6]}",
@@ -635,15 +673,28 @@ class LocalAppStore:
                 "title": title.strip(),
                 "semester": semester,
                 "outcomes": outcomes,
+                "department_id": clean_department_id,
+                "is_reference": False,
             }
             self.courses.append(course)
             return course
 
-    def delete_course(self, course_id: str) -> bool:
+    def delete_course(self, course_id: str, department_id: str = DEFAULT_DEPT_ID) -> bool:
         with self._lock:
-            before = len(self.courses)
-            self.courses = [c for c in self.courses if c["id"] != course_id]
-            return len(self.courses) < before
+            course = next(
+                (
+                    c
+                    for c in self.courses
+                    if c["id"] == course_id
+                    and c.get("department_id", DEFAULT_DEPT_ID) == department_id
+                    and not c.get("is_reference", False)
+                ),
+                None,
+            )
+            if course is None:
+                return False
+            self.courses.remove(course)
+            return True
 
     def create_custom_role(
         self,

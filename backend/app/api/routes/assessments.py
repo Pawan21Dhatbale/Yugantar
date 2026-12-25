@@ -76,7 +76,7 @@ async def start_coding(payload: CodingStartRequest):
             "print(', '.join(seen))\n"
         ),
         "message": (
-            "Judge0 sandbox is connected and ready."
+            "Judge0 is configured; run a submission to confirm the sandbox is reachable."
             if settings.is_judge0_configured
             else "Judge0 is not configured yet (add JUDGE0_API_URL and JUDGE0_API_KEY in backend/.env). Use MCQ or Mock Interview for live scoring today."
         ),

@@ -46,7 +46,7 @@ export default function StatCard({
   const s = ACCENT_MAP[accent];
   return (
     <section
-      className={`relative overflow-hidden rounded-2xl border bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${s.border}`}
+      className={`relative overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${s.border}`}
     >
       <div className={`absolute inset-x-0 top-0 h-[3.5px] ${s.bar}`} />
       <div className="mb-3 flex items-center justify-between gap-2">

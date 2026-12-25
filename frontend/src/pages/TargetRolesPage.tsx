@@ -8,17 +8,35 @@ export default function TargetRolesPage() {
   const { user, roles, activeRoleId, setActiveRoleId, loadRoles, refreshAll } = useAppContext();
   const navigate = useNavigate();
   const [requirements, setRequirements] = useState<RoleRequirement[]>([]);
+  const [requirementsLoading, setRequirementsLoading] = useState(true);
+  const [requirementsError, setRequirementsError] = useState<string | null>(null);
+  const [requirementsRetry, setRequirementsRetry] = useState(0);
   const [jdTitle, setJdTitle] = useState("");
   const [jdText, setJdText] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [extractedSkills, setExtractedSkills] = useState<Awaited<ReturnType<typeof api.ingestJD>> | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setRequirementsLoading(true);
+    setRequirementsError(null);
+    setRequirements([]);
     api
       .roleRequirements(activeRoleId)
-      .then((res) => setRequirements(res.requirements))
-      .catch(() => setRequirements([]));
-  }, [activeRoleId]);
+      .then((res) => {
+        if (active) setRequirements(res.requirements);
+      })
+      .catch((e: unknown) => {
+        if (active) setRequirementsError(e instanceof Error ? e.message : "Could not load this role’s requirements.");
+      })
+      .finally(() => {
+        if (active) setRequirementsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeRoleId, requirementsRetry]);
 
   const handleIngestJD = async () => {
     if (!jdTitle.trim() || !jdText.trim()) {
@@ -27,16 +45,18 @@ export default function TargetRolesPage() {
     }
     setBusy(true);
     setMsg(null);
+    setExtractedSkills(null);
     try {
       const res = await api.ingestJD(jdTitle.trim(), jdText.trim());
       await loadRoles();
       setActiveRoleId(res.role.id);
+      setExtractedSkills(res);
       setJdTitle("");
       setJdText("");
       refreshAll();
       setMsg({ kind: "ok", text: res.message });
     } catch (e) {
-      setMsg({ kind: "err", text: (e as Error).message });
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not process this job description." });
     } finally {
       setBusy(false);
     }
@@ -100,6 +120,26 @@ export default function TargetRolesPage() {
             )}
           </div>
         )}
+        {extractedSkills && (
+          <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+            <p className="text-sm font-semibold text-blue-900">
+              {extractedSkills.mode === "gemini_structured" ? "AI-assisted extraction" : "Local ontology matching"}
+              {" · "}{extractedSkills.skills.length} mapped skill(s)
+            </p>
+            <p className="mt-1 text-xs text-blue-800">
+              {extractedSkills.mode === "gemini_structured"
+                ? "Review the mapped phrases and levels below; AI extraction can miss or misinterpret requirements."
+                : "Recognized skill names and aliases only; unmatched phrases are not inferred in local mode."}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {extractedSkills.skills.map((skill) => (
+                <span key={skill.skill_id} title={skill.source_excerpt} className="rounded-full border border-blue-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-900">
+                  {skill.canonical_name} · {skill.level_hint}/5
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="space-y-3">
           <input
             value={jdTitle}
@@ -126,8 +166,25 @@ export default function TargetRolesPage() {
 
       <section className="rounded-2xl border border-brand-line bg-white p-5 ">
         <h2 className="mb-3 font-semibold text-slate-900">Skills Needed for This Job ({requirements.length})</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-xs">
+        {requirementsError ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <p>{requirementsError}</p>
+            <button
+              onClick={() => setRequirementsRetry((key) => key + 1)}
+              className="mt-2 rounded-lg border border-rose-300 bg-white px-3 py-1.5 font-semibold"
+            >
+              Retry requirements
+            </button>
+          </div>
+        ) : requirementsLoading ? (
+          <p className="rounded-xl bg-brand-canvas p-4 text-sm text-slate-600">Loading role requirements…</p>
+        ) : requirements.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-300 bg-brand-canvas p-4 text-sm text-slate-600">
+            This role has no mapped skill requirements yet. Add a job description above to create a role profile.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left text-xs">
             <thead>
               <tr className="border-b border-brand-line uppercase tracking-wide text-slate-500">
                 <th className="py-2 pr-3">Skill</th>
@@ -154,12 +211,13 @@ export default function TargetRolesPage() {
                     </span>
                   </td>
                   <td className="py-2.5 pr-3 font-medium">{req.required_level} / 5</td>
-                  <td className="py-2.5 pr-3 text-slate-500">{req.source_excerpt}</td>
+                  <td className="py-2.5 pr-3 text-slate-500">{req.source_excerpt || "No source excerpt available."}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        )}
       </section>
     </div>
   );
